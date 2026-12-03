@@ -13,7 +13,7 @@ Run:  python3 -m minimal_agent.daemon
 """
 import time
 
-from . import config, projects, rerank, todo, ui
+from . import config, projects, rerank, stats, todo, ui
 from .session import Session
 
 
@@ -37,6 +37,13 @@ def _pending_user():
     return ui.pop_inbox()
 
 
+def _server_status():
+    """Probe each configured local server -> [{name, port, up}]."""
+    lst = config.get("servers", "liste", []) or []
+    return [{"name": s.get("name", "?"), "port": s.get("port"),
+             "up": stats.port_up(s.get("port"))} for s in lst if s.get("port")]
+
+
 def _todo_unfinished():
     """Any active todo file left unfinished (anti-block trigger)."""
     return bool(todo.workers_with_tasks())
@@ -45,17 +52,28 @@ def _todo_unfinished():
 def run():
     idle_hours = float(config.get("daemon", "idle_hours", 1))
     poll = float(config.get("daemon", "inbox_poll", 1.5))
+    server_every = float(config.get("daemon", "server_poll_s", 10))
     last_active = time.time()
     last_project = None
+    last_server = 0.0
+    # publish server status right away so the applet shows it at once
+    ui.set_servers(_server_status())
+    last_server = time.time()
     # light startup: announce, do NOT explore (keep the first tour cheap)
     _run_turn("Tu es en veille. Réponds juste 'prêt' en une ligne.", effort="none")
     last_active = time.time()
 
     while True:
+        # keep the applet's server lamps fresh, cheaply (every server_every seconds)
+        if time.time() - last_server >= server_every:
+            ui.set_servers(_server_status())
+            last_server = time.time()
+
         # 1. human messages from the applet -> always wake immediately
         msgs = _pending_user()
         if msgs:
             for m in msgs:
+                ui.add_message("moi", m, kind="from_user")   # persist the human side
                 _run_turn(m)
             last_active = time.time()
             continue

@@ -27,7 +27,7 @@ def _inbox_path():
 
 def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
-            "workers": [], "messages": [], "tool_calls": [],
+            "workers": [], "servers": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
             "pending_for_user": 0}
 
@@ -69,6 +69,14 @@ def add_tokens(prompt=0, completion=0):
 def set_workers(names):
     d = _load()
     d["workers"] = list(names)
+    _save(d)
+
+
+def set_servers(servers):
+    """servers = [{name, port, up}] — status probes for the applet."""
+    d = _load()
+    d["servers"] = [{"name": s["name"], "port": s["port"], "up": bool(s.get("up"))}
+                    for s in servers]
     _save(d)
 
 

@@ -52,6 +52,11 @@ def _port_up(port):
         return False
 
 
+def port_up(port):
+    """Public: is a local TCP port accepting connections?"""
+    return _port_up(port)
+
+
 def system_info(servers=()):
     """RAM + running local servers, for the orchestrator's control panel."""
     mem_total = mem_avail = None

@@ -1,5 +1,5 @@
 """Seed the three templates (project, skill, todo) into agent.db. Run once or to refresh."""
-from minimal_agent import agentdb
+from engine import agentdb
 
 PROJECT_TPL = """slug: my-project
 name: My Project

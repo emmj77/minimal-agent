@@ -73,15 +73,15 @@ def set_workers(names):
 
 
 def set_servers(servers):
-    """servers = [{name, port|proc, up}] — status probes for the panel."""
+    """servers = [{name, port|proc|unit|bin, up, idle}] — status probes for the panel."""
     d = _load()
     out = []
     for s in servers:
-        e = {"name": s["name"], "up": bool(s.get("up"))}
-        if s.get("port") is not None:
-            e["port"] = s["port"]
-        if s.get("proc") is not None:
-            e["proc"] = s["proc"]
+        e = {"name": s["name"], "up": bool(s.get("up")), "idle": bool(s.get("idle")),
+             "line": int(s.get("line", 1) or 1)}
+        for k in ("port", "proc", "unit", "bin"):
+            if s.get(k) is not None:
+                e[k] = s[k]
         out.append(e)
     d["servers"] = out
     _save(d)

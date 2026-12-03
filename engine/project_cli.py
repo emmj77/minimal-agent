@@ -1,10 +1,10 @@
 """Project CLI — load/unload/list projects from the terminal (the orchestrator's only door).
 
 Usage:
-  python3 -m minimal_agent.project_cli list
-  python3 -m minimal_agent.project_cli load SLUG
-  python3 -m minimal_agent.project_cli unload
-  python3 -m minimal_agent.project_cli show
+  python3 -m engine.project_cli list
+  python3 -m engine.project_cli load SLUG
+  python3 -m engine.project_cli unload
+  python3 -m engine.project_cli show
 
 Loading a project sets it active (state/project.json). From then on the harness restricts the
 skill catalog and applies the project's rules (write zones, create_folder, network) to workers.

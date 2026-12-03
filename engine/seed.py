@@ -1,6 +1,6 @@
 """Seed rerank.db with the effort prototypes (the only kind effort_of() uses).
 
-Each row is (kind, ref, text). Run once (or after editing):  python3 -m minimal_agent.seed
+Each row is (kind, ref, text). Run once (or after editing):  python3 -m engine.seed
 """
 from . import rerank
 

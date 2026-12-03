@@ -5,7 +5,7 @@ description, tags, and a body of real terminal moves. Rules (write zones, networ
 live in the PROJECT, never here. Each body: the commands, a pitfall, a way to verify.
 
 This module builds the full list, assigns stable ids, and writes agent.db.skills.
-Run: python3 -m minimal_agent.seed_skills_v2
+Run: python3 -m engine.seed_skills_v2
 """
 from . import agentdb, skills
 

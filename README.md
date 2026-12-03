@@ -25,7 +25,7 @@ No path, model name, timeout or rule is hardcoded. `config.py` is the single loa
 ## Run
 ```
 cd ~/Documents/MINIMAL_AGENT
-python3 -m minimal_agent "your request"
+python3 -m engine "your request"
 ```
 Provider/URL/model come from `ma_config.yaml` (`model:` section).
 

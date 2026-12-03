@@ -64,7 +64,7 @@ class Session:
 
     def _publish_orchestrator(self):
         """Expose the active orchestrator model+provider to the applet."""
-        import minimal_agent.model as model_mod
+        import engine.model as model_mod
         spec = model_mod._resolve("orchestrator")
         ui.set_orchestrator(spec.get("model", ""), 
                             (config.section("roles").get("orchestrator", {}) or {}).get("provider", ""))

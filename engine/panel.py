@@ -8,7 +8,7 @@ Layout: a fixed server-status strip on top (always visible, no tab), then a Gtk.
 with two tabs — Discussion (chat bubbles) and Réglages (all the knobs) — and a fixed
 compose bar at the bottom.
 
-Run: python3 -m minimal_agent.panel
+Run: python3 -m engine.panel
 """
 import json
 import os
@@ -212,8 +212,13 @@ class Panel(Gtk.Window):
         self.project_label = Gtk.Label(xalign=0)
         outer.pack_start(self.project_label, False, False, 0)
 
-        # ── fixed server strip (always visible, no tab) ──
-        self.servers_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        # ── fixed server strip (always visible, no tab) — two lines:
+        #    line 1: the base servers, line 2: the LA voice residents (asr/tts/kws/indra) ──
+        self.servers_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.servers_line1 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        self.servers_line2 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        self.servers_box.pack_start(self.servers_line1, False, False, 0)
+        self.servers_box.pack_start(self.servers_line2, False, False, 0)
         outer.pack_start(self.servers_box, False, False, 0)
 
         # ── activity bar (just under the servers): pulses while the model is working ──
@@ -281,6 +286,17 @@ class Panel(Gtk.Window):
         skills_pane.pack_start(sk_body_scroll, True, True, 0)
         self.notebook.append_page(skills_pane, Gtk.Label(label="Skills"))
         self._load_skills()
+
+        # Info tab: live system picture (GPU / RAM / network / system) from board.py
+        info_scroll = Gtk.ScrolledWindow()
+        info_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.info_box.set_margin_start(8)
+        self.info_box.set_margin_end(8)
+        self.info_box.set_margin_top(8)
+        info_scroll.add(self.info_box)
+        self.notebook.append_page(info_scroll, Gtk.Label(label="Info"))
+        self._render_info()
 
         # ── fixed compose bar (always visible) ──
         compose = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -484,6 +500,17 @@ class Panel(Gtk.Window):
     # ── periodic refresh ──
     def _tick(self):
         self._refresh()
+        # refresh the Info tab only when it is the visible page (avoids nvidia-smi churn)
+        try:
+            cur = self.notebook.get_current_page()
+            info_idx = self.notebook.page_num(self.info_box.get_parent())
+            if cur == info_idx:
+                now = __import__("time").time()
+                if now - getattr(self, "_info_at", 0) >= 5:
+                    self._info_at = now
+                    self._render_info()
+        except Exception:
+            pass
         return True
 
     def _sig(self, d):
@@ -554,22 +581,81 @@ class Panel(Gtk.Window):
         return True
 
     def _render_servers(self, servers):
-        for c in self.servers_box.get_children():
-            c.destroy()
+        # two lines: base servers on line1, the LA voice residents (line==2) on line2
+        for line in (self.servers_line1, self.servers_line2):
+            for c in line.get_children():
+                c.destroy()
         if not servers:
             lbl = Gtk.Label()
             lbl.set_markup("<span color='#8b949e' size='small'>serveurs: —</span>")
-            self.servers_box.pack_start(lbl, False, False, 0)
-        else:
-            for s in servers:
-                up = bool(s.get("up"))
-                color = "#3fb950" if up else "#8b949e"
-                mark = "●" if up else "○"
-                lbl = Gtk.Label()
-                lbl.set_markup("<span color='%s' size='small'>%s %s</span>"
-                               % (color, mark, _esc(s.get("name"))))
-                self.servers_box.pack_start(lbl, False, False, 0)
+            self.servers_line1.pack_start(lbl, False, False, 0)
+            self.servers_box.show_all()
+            return
+        for s in servers:
+            up = bool(s.get("up"))
+            idle = bool(s.get("idle")) and not up   # a sleeping-by-design unit: quiet, not red
+            if up:
+                color, mark = "#3fb950", "●"
+            elif idle:
+                color, mark = "#8b949e", "◌"        # hollow ring = veille, not an error
+            else:
+                color, mark = "#8b949e", "○"
+            lbl = Gtk.Label()
+            lbl.set_markup("<span color='%s' size='small'>%s %s</span>"
+                           % (color, mark, _esc(s.get("name"))))
+            target = self.servers_line2 if int(s.get("line", 1) or 1) == 2 else self.servers_line1
+            target.pack_start(lbl, False, False, 0)
+        self.servers_line2.set_visible(self.servers_line2.get_children() != [])
         self.servers_box.show_all()
+
+    # ── Info tab: GPU / RAM / network / system ──
+    def _render_info(self):
+        if not hasattr(self, "info_box"):
+            return
+        for c in self.info_box.get_children():
+            c.destroy()
+        try:
+            from . import board
+            sections = board.sections()
+        except Exception as e:
+            lbl = Gtk.Label(xalign=0)
+            lbl.set_markup("<span color='#f85149'>board error: %s</span>" % _esc(str(e)))
+            self.info_box.pack_start(lbl, False, False, 0)
+            self.info_box.show_all()
+            return
+        for sec in sections:
+            head = Gtk.Label(xalign=0)
+            head.set_markup("<span color='#c9a227' weight='bold'>%s %s</span>"
+                            % (_esc(sec.get("icon", "")), _esc(sec.get("name", ""))))
+            head.set_margin_top(4)
+            self.info_box.pack_start(head, False, False, 0)
+            grid = Gtk.Grid(column_spacing=12, row_spacing=2)
+            grid.set_margin_start(6)
+            for i, r in enumerate(sec.get("rows") or []):
+                ok = bool(r.get("ok"))
+                dot = Gtk.Label(xalign=0)
+                dot.set_markup("<span color='%s'>%s</span>"
+                               % ("#3fb950" if ok else "#f85149", "●" if ok else "○"))
+                grid.attach(dot, 0, i, 1, 1)
+                title = Gtk.Label(xalign=0)
+                title.set_markup("<span color='#9aa4b2'>%s</span>" % _esc(r.get("title", "")))
+                grid.attach(title, 1, i, 1, 1)
+                # optional usage bar for ratio rows
+                if r.get("kind") == "ratio" and r.get("ratio") is not None:
+                    bar = Gtk.ProgressBar()
+                    bar.set_size_request(90, -1)
+                    bar.set_fraction(min(1.0, max(0.0, float(r["ratio"]))))
+                    bar.set_text("")
+                    grid.attach(bar, 2, i, 1, 1)
+                verdict = Gtk.Label(xalign=1)
+                verdict.set_markup("<span color='#e6edf3'>%s</span>" % _esc(r.get("verdict", "")))
+                grid.attach(verdict, 3, i, 1, 1)
+            self.info_box.pack_start(grid, False, False, 0)
+        self.info_box.show_all()
+
+    def _tick_info(self):
+        self._render_info()
+        return True
 
     # ── chat bubbles ──
     def _render_chat(self, d):

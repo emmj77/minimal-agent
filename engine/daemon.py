@@ -9,7 +9,7 @@ Loops forever and reacts to events (no external scheduler):
     over projects/, injecting project.yml + project.md + bigtodo.md).
 
 State lives on disk (todos, memory.md, log.db, ui.json), so each event runs a fresh tour.
-Run:  python3 -m minimal_agent.daemon
+Run:  python3 -m engine.daemon
 """
 import time
 
@@ -42,18 +42,28 @@ def _pending_user():
 
 
 def _server_status():
-    """Probe each configured server -> [{name, port, proc, up}].
-    A server is either a TCP port (port:) or a running process (proc:), e.g. GUI apps."""
+    """Probe each configured server -> [{name, kind, up, idle}].
+    A server is a TCP port (port:), a running process (proc:), a systemd --user unit (unit:),
+    or an installed executable (bin:). `idle: true` marks a unit that sleeps by design — its
+    down state is not a fault (rendered as a quiet grey dot)."""
     lst = config.get("servers", "liste", []) or []
     out = []
     for s in lst:
         name = s.get("name", "?")
+        idle = bool(s.get("idle"))
+        line = int(s.get("line", 1) or 1)
         if s.get("port"):
-            out.append({"name": name, "port": s.get("port"),
+            out.append({"name": name, "port": s.get("port"), "idle": idle, "line": line,
                         "up": stats.port_up(s.get("port"))})
         elif s.get("proc"):
-            out.append({"name": name, "proc": s.get("proc"),
+            out.append({"name": name, "proc": s.get("proc"), "idle": idle, "line": line,
                         "up": stats.proc_up(s.get("proc"))})
+        elif s.get("unit"):
+            out.append({"name": name, "unit": s.get("unit"), "idle": idle, "line": line,
+                        "up": stats.unit_up(s.get("unit"))})
+        elif s.get("bin"):
+            out.append({"name": name, "bin": s.get("bin"), "idle": idle, "line": line,
+                        "up": stats.bin_up(s.get("bin"))})
     return out
 
 

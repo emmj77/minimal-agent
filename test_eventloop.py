@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, ".")
-from minimal_agent import model, session, todo
+from engine import model, session, todo
 
 
 def send(ch, text):

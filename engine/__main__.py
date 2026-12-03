@@ -1,4 +1,4 @@
-"""CLI entry point:  python -m minimal_agent "your request"
+"""CLI entry point:  python -m engine "your request"
 
 Runs the event-driven session: the human's message wakes the orchestrator, which may type
 in the terminal and/or delegate to workers; worker reports wake the orchestrator back;
@@ -16,7 +16,7 @@ def main(argv=None):
     argv = argv if argv is not None else sys.argv[1:]
     text = " ".join(argv).strip()
     if not text:
-        print('usage: python -m minimal_agent "<request>"')
+        print('usage: python -m engine "<request>"')
         return 2
 
     level = rerank.effort_of(text)

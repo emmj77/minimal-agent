@@ -80,6 +80,24 @@ def proc_up(name):
     return False
 
 
+def unit_up(unit):
+    """Is a systemd --user unit active? (for services with no fixed TCP port to probe)."""
+    import subprocess
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-active", unit],
+                           capture_output=True, text=True, timeout=4)
+        return r.stdout.strip() == "active"
+    except Exception:
+        return False
+
+
+def bin_up(path):
+    """Is a binary/tool present and executable? (for CLI instruments like indra-ocr)."""
+    import os
+    p = os.path.expanduser(path) if isinstance(path, str) and path.startswith("~") else path
+    return bool(p) and os.path.isfile(p) and os.access(p, os.X_OK)
+
+
 def system_info(servers=()):
     """RAM + running local servers, for the orchestrator's control panel."""
     mem_total = mem_avail = None

@@ -6,7 +6,7 @@ It talks to two local llama.cpp servers (declared in config, never hardcoded):
   - embedder  POST /v1/embeddings  {model, input}                  -> vector
 
 rerank.db (built by seed()) holds the effort prototypes only — each row is (kind, ref,
-text). Tools live in tool.db and skills in skill.db; this module simply reranks whatever
+text). Tools live in tool.db and skills in agent.db; this module simply reranks whatever
 candidate texts it is handed and returns the best indices.
 
 Nothing here calls a generative model. It only decides, cheaply, on the CPU/GPU reranker.

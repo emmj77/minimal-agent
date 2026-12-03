@@ -141,6 +141,11 @@ servers:
     - {name: krita,      proc: krita}
     - {name: blender,    proc: blender}
     - {name: unity,      proc: unity}
+    # LA voice residents — asr/tts are ports, kws sleeps by design (idle), indra is a binary
+    - {name: asr,        port: 8084, line: 2}
+    - {name: tts,        port: 8092, line: 2}
+    - {name: kws,        unit: la-kws.service, idle: true, line: 2}
+    - {name: indra,      bin: "~/Applications/indra-ocr/.venv/bin/indra-ocr", line: 2}
 
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:

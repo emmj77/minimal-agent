@@ -2,7 +2,7 @@
 
 Reads every tools/<category>/<tool>.yaml from the LA project (each has id, tool, tags,
 DESCRIPTION) and writes them into a single SQLite DB the worker can search by keyword
-via sqlite3. Run once (or after LA's tools change):  python3 -m minimal_agent.import_tools
+via sqlite3. Run once (or after LA's tools change):  python3 -m engine.import_tools
 
 The LA tools dir is read from ma_config `tools.source` (no hardcoded path).
 """

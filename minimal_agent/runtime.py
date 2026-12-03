@@ -128,6 +128,10 @@ class Agent:
             term = shell.terminal(self.cwd)
             res = term.type(text)
             out_text = res["output"]
+            # keep the agent oriented: append the shell's cwd after every command
+            cwd_now = term.type("pwd")["output"].strip()
+            if cwd_now:
+                out_text = out_text + "\n[cwd: %s]" % cwd_now
             # the reranker triages multi-line output before it reaches the model
             filtered, kept, total = rerank.filter_output(text, out_text)
             self.last_terminal = out_text

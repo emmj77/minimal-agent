@@ -209,9 +209,16 @@ class Panel(Gtk.Window):
         # ── fixed server strip (always visible, no tab) ──
         self.servers_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         outer.pack_start(self.servers_box, False, False, 0)
+
+        # ── activity bar (just under the servers): pulses while the model is working ──
+        self.progress = Gtk.ProgressBar()
+        self.progress.set_pulse_step(0.12)
+        self.progress.set_text("")
+        self._pulsing = False
+        outer.pack_start(self.progress, False, False, 0)
         outer.pack_start(Gtk.Separator(), False, False, 2)
 
-        # ── notebook: Discussion + Réglages ──
+        # ── notebook: Discussion + Réglages + Skills ──
         self.notebook = Gtk.Notebook()
         outer.pack_start(self.notebook, True, True, 0)
 
@@ -239,6 +246,36 @@ class Panel(Gtk.Window):
         set_scroll.add(self.settings_grid)
         self.notebook.append_page(set_scroll, Gtk.Label(label="Réglages"))
 
+        # Skills tab: list on the left, selected skill body on the right (rendered markdown)
+        skills_pane = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        skills_pane.set_margin_start(6)
+        skills_pane.set_margin_end(6)
+        skills_pane.set_margin_top(6)
+        skills_pane.set_margin_bottom(6)
+        self.skills_store = Gtk.ListStore(int, str, str)   # id, name, tags
+        self.skills_view = Gtk.TreeView(model=self.skills_store)
+        self.skills_view.set_size_request(200, -1)
+        for i, title in ((0, "id"), (1, "skill")):
+            self.skills_view.append_column(
+                Gtk.TreeViewColumn(title, Gtk.CellRendererText(), text=i))
+        sel = self.skills_view.get_selection()
+        sel.connect("changed", self._on_skill_selected)
+        sk_list_scroll = Gtk.ScrolledWindow()
+        sk_list_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        sk_list_scroll.set_size_request(200, -1)
+        sk_list_scroll.add(self.skills_view)
+        skills_pane.pack_start(sk_list_scroll, False, False, 0)
+
+        sk_body_scroll = Gtk.ScrolledWindow()
+        sk_body_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.skills_body_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.skills_body_box.set_margin_start(4)
+        self.skills_body_box.set_margin_end(4)
+        sk_body_scroll.add(self.skills_body_box)
+        skills_pane.pack_start(sk_body_scroll, True, True, 0)
+        self.notebook.append_page(skills_pane, Gtk.Label(label="Skills"))
+        self._load_skills()
+
         # ── fixed compose bar (always visible) ──
         compose = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.entry = Gtk.Entry()
@@ -254,6 +291,7 @@ class Panel(Gtk.Window):
         self._build_settings()
         self._refresh()
         GLib.timeout_add(POLL_MS, self._tick)
+        GLib.timeout_add(80, self._tick_progress)
 
     # ── settings: all the knobs, as real dropdowns / spinbuttons ──
     def _build_settings(self):
@@ -394,6 +432,45 @@ class Panel(Gtk.Window):
     def _on_spin(self, sp, key):
         _set_override(key, sp.get_value())
 
+    # ── skills tab ──
+    def _read_skills(self):
+        """All skills from skill.db -> [(id, name, tags, body)]."""
+        import sqlite3
+        p = config.abspath(config.get("skills", "db_path", "state/skill.db"), "state/skill.db")
+        try:
+            c = sqlite3.connect(p)
+            rows = c.execute("SELECT id, name, tags, body FROM skills ORDER BY id").fetchall()
+            c.close()
+            return rows
+        except Exception:
+            return []
+
+    def _load_skills(self):
+        self.skills_store.clear()
+        self._skills_cache = {}
+        for sid, name, tags, body in self._read_skills():
+            self.skills_store.append([int(sid), name, tags or ""])
+            self._skills_cache[int(sid)] = (name, tags or "", body or "")
+
+    def _on_skill_selected(self, selection):
+        model, it = selection.get_selected()
+        if it is None:
+            return
+        sid = model.get_value(it, 0)
+        name, tags, body = self._skills_cache.get(sid, ("", "", ""))
+        for c in self.skills_body_box.get_children():
+            c.destroy()
+        title = Gtk.Label(xalign=0)
+        title.set_markup("<b>#%d  %s</b>" % (sid, _esc(name)))
+        self.skills_body_box.pack_start(title, False, False, 0)
+        if tags:
+            tl = Gtk.Label(xalign=0)
+            tl.set_markup("<span size='small' color='#8b949e'>%s</span>" % _esc(tags))
+            self.skills_body_box.pack_start(tl, False, False, 0)
+        self.skills_body_box.pack_start(Gtk.Separator(), False, False, 2)
+        self._render_blocks(self.skills_body_box, body)
+        self.skills_body_box.show_all()
+
     # ── send ──
     def _on_send(self, _w):
         text = self.entry.get_text().strip()
@@ -436,6 +513,21 @@ class Panel(Gtk.Window):
         if sig != self._last_sig:
             self._last_sig = sig
             self._render_chat(d)
+
+        # activity bar: pulse while the model is thinking, clear otherwise
+        thinking = bool(d.get("thinking"))
+        if thinking and not self._pulsing:
+            self._pulsing = True
+            self.progress.set_text("réflexion…")
+        elif not thinking and self._pulsing:
+            self._pulsing = False
+            self.progress.set_fraction(0.0)
+            self.progress.set_text("")
+
+    def _tick_progress(self):
+        if self._pulsing:
+            self.progress.pulse()
+        return True
 
     def _render_servers(self, servers):
         for c in self.servers_box.get_children():

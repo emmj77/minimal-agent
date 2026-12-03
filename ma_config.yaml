@@ -131,6 +131,32 @@ daemon:
   backoff_s: 60                          # seconds to wait before retrying a stuck open todo
   server_poll_s: 10                      # seconds between local-server status probes
 
+# ── Web / bridge: the single HTTP door the mobile app (Ma Agent) and any web client reach. ──
+# host 0.0.0.0 = reachable over the tailnet; reach = the address the phone dials.
+web:
+  host: "0.0.0.0"
+  port: 8771
+  reach: "100.66.81.33"                  # tailscale IP of this station
+
+# ── Voice pipeline (asr -> model -> tts). Ports also live in `servers` for status dots. ──
+voice:
+  tts_host: "127.0.0.1"
+  tts_port: 8092
+  tts_voice: "vits-piper-fr_FR-upmc-medium"
+  tts_sid: 0
+  speed: 1.15
+  threads: 8
+  asr_host: "127.0.0.1"
+  asr_port: 8084
+  speak_every_turn: true
+  keep: 50
+
+# ── Vision (OCR / image understanding) — the "eyes" the worker can call. ──
+vision:
+  api_base: "http://127.0.0.1:8091/v1"
+  model: "qwen3-vl-8b"
+  ocr_bin: "~/Applications/indra-ocr/.venv/bin/indra-ocr"
+
 # Local servers whose up/down status the applet shows (probed each daemon loop).
 servers:
   liste:
@@ -189,8 +215,14 @@ prompts:
     When a task is truly done, validate it by removing its file:
       gio trash state/workers/{name}/todo_worker_NN.yaml
     (Use gio trash, never rm.) Do them in number order. When no task file remains, send
-    your final report to the orchestrator: send_message(channel='orchestrator', text='...').
-    Never invent a result: if a command fails, report the real error.
+    your final report to the orchestrator. Your report ALWAYS follows this exact shape:
+      title: "what you CONSTATATE" (short, no narrative)
+      desc: "one real sentence"
+      verdict: done | blocked | partial   (honest: blocked = could not, partial = incomplete)
+      tags: [kw1, kw2]
+    Send it as: send_message(channel='orchestrator', text='title: ... | desc: ... | verdict: ... | tags: ...').
+    Never talk to the human, never touch the big todo. Never invent a result: if a
+    command fails, report the real error.
 
     TOOLS CATALOG: a library of reusable tools lives in state/tool.db (table `tools`:
     id, name, category, tags, description). When a task needs a capability, search it by

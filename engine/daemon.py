@@ -121,7 +121,13 @@ def run():
         if msgs:
             for m in msgs:
                 ui.add_message("moi", m, kind="from_user")   # persist the human side
-                _run_turn(m)
+                if voice is not None:
+                    voice.enabled = True        # speak ONLY replies to the human
+                try:
+                    _run_turn(m)
+                finally:
+                    if voice is not None:
+                        voice.enabled = False   # queued sentences still play; autonomous turns stay silent
             last_active = time.time()
             continue
 

@@ -188,6 +188,14 @@ class Panel(Gtk.Window):
         self.set_default_size(int(config.get("ui", "panel_width", 560)),
                               int(config.get("ui", "panel_height", 760)))
         self.set_keep_above(bool(config.get("ui", "keep_above", False)))
+        # window icon: the LA mark (la-active.svg) I drew for the applet, now on the panel too
+        try:
+            _icon = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.svg")
+            if os.path.exists(_icon):
+                self.set_icon_from_file(_icon)
+                Gtk.Window.set_default_icon_from_file(_icon)
+        except Exception:
+            pass
         self._last_sig = ""
         self._srv_sig = ""
         self._last_stream = ""

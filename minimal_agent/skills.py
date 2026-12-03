@@ -13,10 +13,7 @@ from . import config
 
 
 def _path():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    p = config.get("skills", "db_path", "state/skill.db")
-    if not os.path.isabs(p):
-        p = os.path.join(root, p)
+    p = config.abspath(config.get("skills", "db_path", "state/skill.db"), "state/skill.db")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     return p
 

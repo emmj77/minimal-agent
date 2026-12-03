@@ -46,6 +46,17 @@ def get(section, key, default=None):
     return (_load().get(section) or {}).get(key, default)
 
 
+def root():
+    """Project root (the dir containing ma_config.yaml / the package)."""
+    return _ROOT
+
+
+def abspath(value, default):
+    """Resolve a possibly-relative path from config against the project root."""
+    p = value or default
+    return p if os.path.isabs(p) else os.path.join(_ROOT, p)
+
+
 def section(name):
     """Read a whole section as a dict."""
     return _load().get(name) or {}

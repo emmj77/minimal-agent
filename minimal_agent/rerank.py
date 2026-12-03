@@ -53,10 +53,7 @@ def rerank(query, documents):
 
 # ── the schema DB ─────────────────────────────────────────────────────────────
 def _db_path():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    p = config.get("system1", "db_path", "state/rerank.db")
-    if not os.path.isabs(p):
-        p = os.path.join(root, p)
+    p = config.abspath(config.get("system1", "db_path", "state/rerank.db"), "state/rerank.db")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     return p
 
@@ -89,23 +86,6 @@ def items(kind):
 
 
 # ── decisions ─────────────────────────────────────────────────────────────────
-def select(query, kind, top_k=5, floor=None):
-    """Cascade step: score the query against every item of `kind`, return the Top-K
-    refs whose score clears `floor` (absolute relevance), best-first. Falls back to the
-    first `top_k` refs (unranked) if the reranker is unavailable."""
-    pool = items(kind)
-    if not pool:
-        return []
-    docs = [it["text"] for it in pool]
-    ranked = rerank(query, docs)
-    if not ranked:
-        return [it["ref"] for it in pool[:top_k]]
-    if floor is None:
-        floor = float(config.get("system1", "floor_" + kind, -1e9))
-    picked = [(pool[i]["ref"], score) for i, score in ranked if score >= floor]
-    return picked[:top_k]
-
-
 EFFORT_LEVELS = ["none", "low", "medium", "high"]
 
 
@@ -125,16 +105,6 @@ def effort_of(query, floor=None):
     if floor is not None and best_score < floor:
         return "medium"
     return level
-
-
-def is_relevant(query, doc, floor=None):
-    """Single-pair relevance test (used by the wake/continue watcher)."""
-    if floor is None:
-        floor = float(config.get("system1", "floor_wake", 0.0))
-    ranked = rerank(query, [doc])
-    if not ranked:
-        return None                     # unknown (reranker down) — caller decides
-    return ranked[0][1] >= floor
 
 
 # ── terminal return filter (the reranker triages command output) ──────────────

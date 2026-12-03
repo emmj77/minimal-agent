@@ -1,10 +1,12 @@
-"""Worker tasks: one file per task in todo_worker/, authored by the orchestrator.
+"""Worker tasks: one file per task, under state/workers/<worker>/.
 
-A task file (small YAML) = {worker, title, skills: [...], status}. This IS the delegation
-channel: the orchestrator never 'talks' to a worker — it writes todo_worker_NN files. A
-worker reads all files assigned to it (its batch), does the work, and when it validates a
-task the harness DELETES that file. When it finishes, it returns a report; it may edit
-remaining task files if needed. No back-and-forth conversation.
+Template (strict, bounded):
+    skill: 3                 # skill id (0 = none)
+    title: "short title"     # <= TITLE_MAX chars (truncated on create)
+    status: todo             # always 'todo' at creation
+The orchestrator writes these files via the terminal — that IS the delegation. The worker
+reads its folder, does each task, and validates by gio-trashing the file (harness sees it
+gone). No conversation: tasks in, report out.
 """
 import os
 import re
@@ -13,85 +15,75 @@ import yaml
 
 from . import config
 
-
-def _dir():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    d = config.get("todo", "dir", "state/todo_worker")
-    if not os.path.isabs(d):
-        d = os.path.join(root, d)
-    os.makedirs(d, exist_ok=True)
-    return d
+TITLE_MAX = 60
+_NAME = re.compile(r"todo_worker_(\d+)\.yaml$")
 
 
-def _path(number):
-    return os.path.join(_dir(), "todo_worker_%02d.yaml" % int(number))
+def _root():
+    return config.abspath(config.get("todo", "dir", "state/workers"), "state/workers")
 
 
-def _load(number):
-    p = _path(number)
-    if not os.path.exists(p):
-        return None
-    with open(p, encoding="utf-8") as fh:
-        return yaml.safe_load(fh) or {}
+def _wdir(worker):
+    return os.path.join(_root(), worker)
 
 
-def _save(number, data):
-    with open(_path(number), "w", encoding="utf-8") as fh:
-        yaml.safe_dump(data, fh, allow_unicode=True, sort_keys=False)
+def _path(worker, number):
+    return os.path.join(_wdir(worker), "todo_worker_%02d.yaml" % int(number))
 
 
-def create(worker, title, skills=None, number=None):
-    """Orchestrator side: author a task file. Returns its number."""
+def create(worker, title, skill=0, number=None):
+    """Author a bounded task file for `worker`. Returns its number."""
     if number is None:
         number = 1
-        while os.path.exists(_path(number)):
+        while os.path.exists(_path(worker, number)):
             number += 1
-    data = {"worker": str(worker), "title": str(title),
-            "skills": [str(s) for s in (skills or [])], "status": "todo"}
-    _save(number, data)
+    os.makedirs(_wdir(worker), exist_ok=True)
+    data = {"skill": int(skill or 0), "title": str(title)[:TITLE_MAX], "status": "todo"}
+    with open(_path(worker, number), "w", encoding="utf-8") as fh:
+        yaml.safe_dump(data, fh, allow_unicode=True, sort_keys=False)
     return number
 
 
-def for_worker(worker):
-    """All task dicts assigned to `worker`, ordered by number."""
+def _scan(worker):
+    """(number, data) for each task file of `worker`, ordered by number."""
+    d = _wdir(worker)
     out = []
-    for name in os.listdir(_dir()):
-        m = re.match(r"todo_worker_(\d+)\.yaml$", name)
-        if not m:
-            continue
-        data = _load(int(m.group(1)))
-        if data and data.get("worker") == worker:
-            out.append((int(m.group(1)), data))
-    return [d for _, d in sorted(out)]
-
-
-def all_tasks():
-    out = []
-    for name in os.listdir(_dir()):
-        m = re.match(r"todo_worker_(\d+)\.yaml$", name)
-        if m:
-            data = _load(int(m.group(1)))
-            if data:
-                out.append((int(m.group(1)), data))
+    if os.path.isdir(d):
+        for n in os.listdir(d):
+            m = _NAME.match(n)
+            if m:
+                with open(os.path.join(d, n), encoding="utf-8") as fh:
+                    out.append((int(m.group(1)), yaml.safe_load(fh) or {}))
     return sorted(out)
 
 
-def complete(number):
-    """Worker validated a task -> harness DELETES the file. Returns the removed task."""
-    data = _load(number)
-    if data is None:
+def tasks(worker):
+    return [d for _, d in _scan(worker)]
+
+
+def workers_with_tasks():
+    """Worker names that still have at least one task file."""
+    root = _root()
+    if not os.path.isdir(root):
+        return []
+    return [w for w in os.listdir(root)
+            if os.path.isdir(os.path.join(root, w))
+            and any(_NAME.match(f) for f in os.listdir(os.path.join(root, w)))]
+
+
+def complete(worker, number):
+    """Worker validated a task -> remove the file. Returns the removed data or None."""
+    p = _path(worker, number)
+    if not os.path.exists(p):
         return None
-    os.remove(_path(number))
+    with open(p, encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    os.remove(p)
     return data
 
 
-def batch_finished():
-    """True when no task file remains."""
-    return not any(re.match(r"todo_worker_\d+\.yaml$", n) for n in os.listdir(_dir()))
-
-
-def remaining(worker=None):
-    tasks = [d for _, d in all_tasks()]
-    if worker:
-        tasks = [t for t in tasks if t.get("worker") == worker]
-    return tasks
+def line(worker, number, data):
+    """One-line display: total + skill together, as Moussa wants."""
+    n = len(_scan(worker))
+    return "[%s] #%02d skill=%d (%d restante·s) %s" % (
+        worker, number, int(data.get("skill", 0)), n, data.get("title", ""))

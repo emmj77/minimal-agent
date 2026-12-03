@@ -5,8 +5,7 @@ goes into the same living shell (cd persists, env persists), exactly like a huma
 keyboard. Output is read reactively (select on the master fd) and truncated before it
 reaches a model's context.
 
-`run()` (one isolated command) is kept for tests. Guards (harness-level, off by default in
-config): refuse forbidden verbs, rm -> gio trash, optional landrun sandbox on the wrapper.
+Guards (harness-level, off by default in config): refuse forbidden verbs, rm -> gio trash.
 """
 import os
 import pty
@@ -162,6 +161,9 @@ def _guard_check(command):
     verb = _forbidden_hit(command, g.get("forbidden") or [])
     if verb:
         return "REFUSED by harness guard: '%s' is forbidden." % verb
+    if re.search(r"\bsleep\s+([3-9]\d*|[1-9]\d+)\b", command):
+        return ("REFUSED: never wait with sleep. The harness runs the worker and wakes you "
+                "when it reports — just end your turn.")
     return None
 
 

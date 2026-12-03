@@ -25,16 +25,17 @@ def make_orchestrator(cwd=None, session=None, servers=()):
 
 
 def _worker_task_block(name):
-    tasks = todo.for_worker(name)
+    tasks = todo.tasks(name)
     if not tasks:
         return "(no tasks assigned yet)"
     lines, ids = [], []
     for i, t in enumerate(tasks, 1):
-        skills_list = ",".join(str(s) for s in t.get("skills", [])) or "none"
-        lines.append("%d. %s  (skills: %s)" % (i, t.get("title", ""), skills_list))
-        ids.extend(t.get("skills", []))
+        skill_id = int(t.get("skill", 0))
+        lines.append("%d. %s  (skill: %s)" % (i, t.get("title", ""), skill_id or "none"))
+        if skill_id:
+            ids.append(skill_id)
     body = "\n".join(lines)
-    skill_text = skills.for_ids(sorted({int(i) for i in ids})) if ids else ""
+    skill_text = skills.for_ids(sorted(set(ids))) if ids else ""
     if skill_text:
         body += "\n\nSKILLS FOR THESE TASKS:\n" + skill_text
     return body

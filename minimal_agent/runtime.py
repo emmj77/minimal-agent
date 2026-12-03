@@ -14,7 +14,7 @@ No timer, no fixed multi-round palace: a hard cap bounds one wake's work.
 """
 import time
 
-from . import config, db, model, rerank, shell, stats, todo
+from . import config, db, model, rerank, shell, stats
 from . import bus as busmod
 from . import tool
 
@@ -159,11 +159,6 @@ def _framed(sender, text):
     if sender == busmod.USER:
         return text
     return "[from %s] %s" % (sender, text)
-
-
-def _term_frame(res):
-    head = "$ exit=%d\n" % res.get("exit", 0)
-    return head + (res.get("output") or "")
 
 
 def _tool_result(out):

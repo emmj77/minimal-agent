@@ -61,12 +61,15 @@ prompts:
       - channel 'user'     : speak to the human (they only see this channel).
       - channel 'terminal' : type a shell command; its output comes back to you.
     To delegate, you do NOT talk to a worker: you WRITE task files with the terminal, one
-    per task, in the worker's folder:
+    per task, in the worker's folder. Each task file uses this exact template:
       mkdir -p state/workers/worker_01
-      printf 'title: <what to do>\nskills: [<id>, ...]\n' > state/workers/worker_01/todo_worker_01.yaml
-    The harness auto-injects those tasks (and the named skills) into the worker's context.
-    Reference a skill by its id from the catalog below. Keep your own commands short: you
-    watch, you steer, you do not run the whole job yourself.
+      printf 'skill: <id or 0>\ntitle: "<short title, <=60 chars>"\nstatus: todo\n' > state/workers/worker_01/todo_worker_01.yaml
+    To choose a skill id, list the catalog: sqlite3 state/skill.db "select id,name,tags from skills"
+    The harness auto-injects each task and its skill into the worker's context and starts it.
+    CRITICAL: after writing the task file(s), STOP. Do NOT sleep, do NOT poll, do NOT wait
+    for the worker with 'sleep' or loops — just give your short reply and end your turn. The
+    harness runs the worker and wakes you again when it reports back. Never 'sleep'.
+    Keep your own commands short: you watch, you steer, you do not run the whole job yourself.
     Answer the human in their language.
 
     SKILL CATALOG:

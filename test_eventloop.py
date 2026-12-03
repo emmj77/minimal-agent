@@ -27,13 +27,13 @@ def fake_chat(messages, tools=None, tool_choice=None, role="orchestrator"):
         toolm = [m for m in messages if m.get("role") == "tool"]
         if not toolm:
             cmd = ("mkdir -p state/workers/worker_01 && "
-                   "printf 'title: ecrire OK dans /tmp/ma_evt.txt\\nskills: [1]\\n' "
+                   "printf 'skill: 1\\ntitle: ecrire OK dans /tmp/ma_evt.txt\\nstatus: todo\\n' "
                    "> state/workers/worker_01/todo_worker_01.yaml")
             return send("terminal", cmd)
         return {"role": "assistant", "content": "Mission confiee au worker_01, j'attends."}
     else:
         toolm = [m for m in messages if m.get("role") == "tool"]
-        tasks = [t for t in todo.all_tasks() if t[1].get("worker") == "worker_01"]
+        tasks = todo.tasks("worker_01")
         if not toolm:
             return send("terminal", "echo OK > /tmp/ma_evt.txt && cat /tmp/ma_evt.txt")
         if tasks:
@@ -59,5 +59,5 @@ for ln in lines:
     print("  [%s] %s" % (ln["from"], ln["text"]))
 print("WORKERS:", list(s.workers))
 print("FICHIER:", open("/tmp/ma_evt.txt").read().strip() if os.path.exists("/tmp/ma_evt.txt") else "ABSENT")
-print("TACHES RESTANTES:", [t[1].get("title") for t in todo.all_tasks()])
+print("TACHES RESTANTES:", [t.get("title") for t in todo.tasks("worker_01")])
 s.close()

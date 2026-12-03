@@ -1,11 +1,11 @@
-"""Shared runtime state: counters + live message stream, read by the UI and the
-orchestrator's control panel. One orchestrator, N workers.
+"""Shared runtime state: counters + live message stream, read by the UI / control panel.
 
-Passive board — no routing logic. runtime.py / session.py write; the applet reads
-snapshot(). system_info() gives RAM + running local servers for the control panel.
+Passive board — no routing. runtime.py writes; the applet/overlay reads snapshot().
+system_info() gives RAM + running local servers for the orchestrator's control panel.
 """
 import os
 import shutil
+import socket
 import threading
 import time
 
@@ -15,25 +15,9 @@ STATE = {"orchestrator_calls": 0, "workers_total": 0, "workers_active": 0,
          "workers": {}, "messages": [], "effort": None, "running": False}
 
 
-def reset():
-    with _lock:
-        STATE.update({"orchestrator_calls": 0, "workers_total": 0, "workers_active": 0,
-                      "workers": {}, "messages": [], "effort": None, "running": False})
-
-
 def _append(role, kind, text):
     STATE["messages"].append({"ts": time.time(), "role": role, "kind": kind, "text": str(text)})
     del STATE["messages"][:-MAX_MESSAGES]
-
-
-def set_effort(level):
-    with _lock:
-        STATE["effort"] = level
-
-
-def set_running(flag):
-    with _lock:
-        STATE["running"] = bool(flag)
 
 
 def orch_call():
@@ -57,59 +41,49 @@ def delegate(worker_name, mission):
 def worker_step(worker_name, tool, detail=""):
     with _lock:
         w = STATE["workers"].setdefault(worker_name, {"status": "working", "mission": "", "calls": 0})
-        w["calls"] = w.get("calls", 0) + 1
+        w["calls"] += 1
         w["status"] = "working"
         _append("worker:" + worker_name, "step", "%s %s" % (tool, detail))
 
 
 def worker_done(worker_name, report=""):
     with _lock:
-        w = STATE["workers"].get(worker_name)
-        if w:
-            w["status"] = "done"
+        if worker_name in STATE["workers"]:
+            STATE["workers"][worker_name]["status"] = "done"
         STATE["workers_active"] = max(0, STATE["workers_active"] - 1)
         _append("worker:" + worker_name, "report", report)
+
+
+def _port_up(port):
+    try:
+        s = socket.socket()
+        s.settimeout(0.05)
+        up = s.connect_ex(("127.0.0.1", int(port))) == 0
+        s.close()
+        return up
+    except Exception:
+        return False
 
 
 def system_info(servers=()):
     """RAM + running local servers, for the orchestrator's control panel."""
     mem_total = mem_avail = None
     try:
-        with open("/proc/meminfo") as fh:
-            for ln in fh:
-                if ln.startswith("MemTotal:"):
-                    mem_total = int(ln.split()[1]) // 1024
-                elif ln.startswith("MemAvailable:"):
-                    mem_avail = int(ln.split()[1]) // 1024
+        for ln in open("/proc/meminfo"):
+            if ln.startswith("MemTotal:"):
+                mem_total = int(ln.split()[1]) // 1024
+            elif ln.startswith("MemAvailable:"):
+                mem_avail = int(ln.split()[1]) // 1024
     except OSError:
         pass
-    running = []
-    for name, port in servers:
-        # a server is "up" if something listens on its port
-        up = False
-        try:
-            import socket
-            s = socket.socket()
-            s.settimeout(0.05)
-            up = s.connect_ex(("127.0.0.1", int(port))) == 0
-            s.close()
-        except Exception:
-            pass
-        if up:
-            running.append({"name": name, "port": port})
     return {"ram_total_mb": mem_total, "ram_avail_mb": mem_avail,
             "disk_free_gb": round(shutil.disk_usage(os.path.expanduser("~")).free / 1e9, 1),
-            "servers": running}
+            "servers": [{"name": n, "port": p} for n, p in servers if _port_up(p)]}
 
 
 def snapshot():
     with _lock:
-        return {
-            "orchestrator_calls": STATE["orchestrator_calls"],
-            "workers_total": STATE["workers_total"],
-            "workers_active": STATE["workers_active"],
-            "workers": {k: dict(v) for k, v in STATE["workers"].items()},
-            "messages": list(STATE["messages"]),
-            "effort": STATE["effort"],
-            "running": STATE["running"],
-        }
+        return {**{k: STATE[k] for k in ("orchestrator_calls", "workers_total",
+                                         "workers_active", "effort", "running")},
+                "workers": {k: dict(v) for k, v in STATE["workers"].items()},
+                "messages": list(STATE["messages"])}

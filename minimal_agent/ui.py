@@ -1,0 +1,120 @@
+"""Shared UI state for the Cinnamon applet.
+
+The harness writes state/ui.json on every event; the applet polls it. The applet writes
+user messages to state/inbox.txt, which the harness reads. Flat files only (no sockets):
+the same "everything goes through the terminal/files" rule.
+"""
+import json
+import os
+import time
+
+from . import config
+
+_LOCK = None
+
+
+def _ui_path():
+    p = config.abspath(config.get("ui", "path", "state/ui.json"), "state/ui.json")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
+
+
+def _inbox_path():
+    p = config.abspath(config.get("ui", "inbox", "state/inbox.txt"), "state/inbox.txt")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
+
+
+def _blank():
+    return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
+            "workers": [], "servers": [], "messages": [], "tool_calls": [],
+            "pending_for_user": 0}
+
+
+def _load():
+    p = _ui_path()
+    if not os.path.exists(p):
+        return _blank()
+    try:
+        with open(p, encoding="utf-8") as fh:
+            d = json.load(fh)
+    except Exception:
+        return _blank()
+    base = _blank()
+    base.update(d if isinstance(d, dict) else {})
+    return base
+
+
+def _save(d):
+    d["ts"] = time.time()
+    p = _ui_path()
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(d, fh, ensure_ascii=False)
+    os.replace(tmp, p)                     # atomic swap, applet never reads a half file
+
+
+# ── tokens ──
+def add_tokens(prompt=0, completion=0):
+    d = _load()
+    t = d["tokens"]
+    t["prompt"] += int(prompt or 0)
+    t["completion"] += int(completion or 0)
+    t["total"] = t["prompt"] + t["completion"]
+    _save(d)
+
+
+# ── workers / servers ──
+def set_workers(names):
+    d = _load()
+    d["workers"] = list(names)
+    _save(d)
+
+
+def set_servers(servers):
+    d = _load()
+    d["servers"] = list(servers)
+    _save(d)
+
+
+# ── messages / tool calls (ring, bounded) ──
+def _max(kind):
+    return int(config.get("limits", "ui_max_%s" % kind, 200))
+
+
+def add_message(agent, text, kind="msg", for_user=False):
+    """Append a message to the UI feed. for_user=True -> it's addressed to the human."""
+    d = _load()
+    entry = {"ts": time.time(), "agent": agent, "kind": kind, "text": str(text)}
+    d["messages"].append(entry)
+    d["messages"] = d["messages"][-_max("messages"):]
+    if for_user:
+        d["pending_for_user"] = int(d.get("pending_for_user", 0)) + 1
+    _save(d)
+
+
+def add_tool_call(agent, command, result=""):
+    d = _load()
+    entry = {"ts": time.time(), "agent": agent, "command": str(command)[:500],
+             "result": str(result)[:500]}
+    d["tool_calls"].append(entry)
+    d["tool_calls"] = d["tool_calls"][-_max("tool_calls"):]
+    _save(d)
+
+
+def clear_pending():
+    d = _load()
+    d["pending_for_user"] = 0
+    _save(d)
+
+
+# ── inbox (applet -> harness): one user message per line ──
+def pop_inbox():
+    """Return and consume all pending user messages written by the applet."""
+    p = _inbox_path()
+    if not os.path.exists(p):
+        return []
+    with open(p, encoding="utf-8") as fh:
+        lines = [ln.rstrip("\n") for ln in fh if ln.strip()]
+    open(p, "w", encoding="utf-8").close()   # truncate
+    return lines

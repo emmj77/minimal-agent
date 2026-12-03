@@ -78,6 +78,8 @@ limits:
   pty_poll: 0.2                          # seconds select() waits for command output
   pty_settle: 0.4                        # seconds to wait for the prompt at spawn
   port_check_timeout: 0.05               # seconds per local server port probe
+  ui_max_messages: 200                   # UI feed: message ring size
+  ui_max_tool_calls: 200                 # UI feed: tool-call ring size
 
 
 shell:
@@ -108,6 +110,10 @@ tools:
 memory:
   path: "state/memory.md"                # rolling one-line summary injected into the orchestrator
   max_lines: 50                          # window: add at bottom, drop the oldest at top beyond this
+
+ui:
+  path: "state/ui.json"                  # shared state the Cinnamon applet polls
+  inbox: "state/inbox.txt"               # applet -> harness: one user message per line
 
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:

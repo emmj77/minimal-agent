@@ -13,7 +13,7 @@ No 'delegate' message, no synchronous call: the todo folder IS the delegation ch
 import time
 
 from . import bus as busmod
-from . import roles, shell, todo
+from . import roles, shell, todo, ui
 
 BUS = busmod.BUS
 
@@ -43,6 +43,7 @@ class Session:
 
     def run_until_idle(self):
         for _ in range(self.max_pumps):
+            self._drain_inbox()
             launched = self._spawn_workers()
             delivered = self._pump_once()
             self._drain_user()
@@ -50,6 +51,14 @@ class Session:
                 break
         self._drain_user()
         return self.user_lines
+
+    def _drain_inbox(self):
+        """Read user messages the Cinnamon applet wrote to state/inbox.txt."""
+        for text in ui.pop_inbox():
+            BUS.send("orchestrator", busmod.USER, text)
+
+    def _sync_ui_workers(self):
+        ui.set_workers(list(self.workers))
 
     def _pump_once(self):
         """Deliver one pending message to each agent that has one. True if any delivered."""
@@ -73,6 +82,8 @@ class Session:
             self.workers[name] = roles.make_worker(name, cwd=self.cwd, session=self.session_id)
             self.workers[name].wake(incoming_text="Commence tes taches.", sender="orchestrator")
             launched = True
+        if launched:
+            self._sync_ui_workers()
         return launched
 
     def _any_pending(self):

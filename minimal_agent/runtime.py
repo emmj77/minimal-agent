@@ -14,7 +14,7 @@ No timer, no fixed multi-round palace: a hard cap bounds one wake's work.
 """
 import time
 
-from . import config, db, memory, model, rerank, shell, stats
+from . import config, db, memory, model, rerank, shell, stats, ui
 from . import bus as busmod
 from . import tool
 
@@ -68,6 +68,7 @@ class Agent:
         if incoming_text is not None:
             self.messages.append({"role": "user", "content": _framed(sender, incoming_text)})
             db.log_event(self.session, self.name, "recv:" + sender, incoming_text)
+            ui.add_message(self.name, _framed(sender, incoming_text), kind="recv", for_user=False)
             if self.name == "orchestrator":
                 memory.add(incoming_text, who=sender)
                 self._refresh_memory()
@@ -93,6 +94,7 @@ class Agent:
                     if final.strip():
                         BUS.send(busmod.USER, self.name, final)
                         stats.orch_message(final, "answer")
+                        ui.add_message(self.name, final, kind="to_user", for_user=True)
                 else:
                     self._report(final, "final text")
                 return {"text": final, "trace": trace, "done": True}
@@ -131,6 +133,7 @@ class Agent:
             self.last_terminal = out_text
             lp = int(config.get("limits", "log_preview", 500))
             db.log_event(self.session, self.name, "terminal", text + "\n=> " + out_text[:lp])
+            ui.add_tool_call(self.name, text, out_text)
             if self.name == "orchestrator":
                 stats.orch_message(text, "terminal")
             else:

@@ -58,7 +58,8 @@ def _post(spec, messages, tools, tool_choice):
     req = urllib.request.Request(spec["base_url"] + "/chat/completions",
                                  data=data, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=spec["timeout"]) as resp:
-        return json.load(resp)["choices"][0]["message"]
+        payload = json.load(resp)
+    return payload["choices"][0]["message"], payload.get("usage") or {}
 
 
 def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None, effort=None):
@@ -99,11 +100,22 @@ def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None
     first_err = None
     for spec in attempts:
         try:
-            return _post(spec, messages, tools, tool_choice)
+            msg, usage = _post(spec, messages, tools, tool_choice)
+            _count_tokens(usage)
+            return msg
         except Exception as err:
             if first_err is None:
                 first_err = err
     raise first_err
+
+
+def _count_tokens(usage):
+    """Accumulate token usage into the shared UI state (best-effort, never fatal)."""
+    try:
+        from . import ui
+        ui.add_tokens(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+    except Exception:
+        pass
 
 
 def curated():

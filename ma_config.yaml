@@ -115,9 +115,9 @@ memory:
 ui:
   path: "state/ui.json"                  # shared state the panel/applet polls
   inbox: "state/inbox.txt"               # panel -> harness: one user message per line
-  panel_width: 460                       # GTK window width (px)
-  panel_height: 720                      # GTK window height (px)
-  keep_above: true                       # keep the GTK panel above other windows
+  panel_width: 660                       # GTK window width (px)
+  panel_height: 760                      # GTK window height (px)
+  keep_above: false                      # keep the GTK panel above other windows
 
 projects:
   dir: "projects"                        # projects/<slug>/{project.yml,project.md,bigtodo.md}
@@ -135,6 +135,9 @@ servers:
     - {name: embeddings, port: 39595}
     - {name: llama-local, port: 8091}
     - {name: comfyui,    port: 8188}
+    - {name: krita,      proc: krita}
+    - {name: blender,    proc: blender}
+    - {name: unity,      proc: unity}
 
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:

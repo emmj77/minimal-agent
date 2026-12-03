@@ -1,19 +1,22 @@
-"""A real GTK3 window panel for the minimal agent (not a Cinnamon applet popup).
+"""GTK3 window panel for the minimal agent.
 
-The applet popup kept closing on its own; a real top-level window stays open, behaves
-like any app, and gives native Gtk.ComboBoxText dropdowns (Excel-like lists). It talks to
-the same flat files as everything else: reads state/ui.json, writes state/inbox.txt and
-state/overrides.json. No sockets.
+Flat files only (no sockets): reads state/ui.json, writes state/inbox.txt (user messages)
+and state/overrides.json (settings). A real top-level window — stays open, native scroll,
+selection and copy, and native Gtk.ComboBoxText dropdowns.
+
+Layout: a fixed server-status strip on top (always visible, no tab), then a Gtk.Notebook
+with two tabs — Discussion (chat bubbles) and Réglages (all the knobs) — and a fixed
+compose bar at the bottom.
 
 Run: python3 -m minimal_agent.panel
 """
 import json
 import os
-import time
+import re
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GLib, Pango  # noqa: E402
+from gi.repository import Gtk, GLib  # noqa: E402
 
 from . import config  # noqa: E402
 
@@ -63,12 +66,127 @@ def _send(text):
         fh.write(text + "\n")
 
 
+def _esc(t):
+    return (str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def _md_inline(line):
+    """Single line of inline markdown -> Pango markup: **bold**, `code`."""
+    segs = []
+    pos = 0
+    for mm in re.finditer(r"\*\*([^*]+)\*\*|`([^`]+)`", str(line)):
+        if mm.start() > pos:
+            segs.append(_esc(line[pos:mm.start()]))
+        if mm.group(1) is not None:
+            segs.append("<b>%s</b>" % _esc(mm.group(1)))
+        else:
+            segs.append("<tt>%s</tt>" % _esc(mm.group(2)))
+        pos = mm.end()
+    if pos < len(line):
+        segs.append(_esc(line[pos:]))
+    return "".join(segs)
+
+
+# Light markdown -> Pango markup for a bubble: **bold**, `code`, bullets, pipe tables.
+def _md_to_markup(text):
+    lines = []
+    for line in str(text).split("\n"):
+        # pipe table row -> aligned monospace, drop the |---| separator line
+        if re.match(r"^\s*\|.*\|\s*$", line):
+            if re.match(r"^\s*\|[\s:|-]+\|\s*$", line):
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            lines.append("<tt>  %s</tt>" % _esc("  │  ".join(cells)))
+            continue
+        # bullet
+        m = re.match(r"^(\s*)[-*+]\s+(.*)$", line)
+        prefix = ""
+        if m:
+            prefix = m.group(1) + "• "
+            line = m.group(2)
+        # inline **bold** and `code`
+        segs = []
+        pos = 0
+        for mm in re.finditer(r"\*\*([^*]+)\*\*|`([^`]+)`", line):
+            if mm.start() > pos:
+                segs.append(_esc(line[pos:mm.start()]))
+            if mm.group(1) is not None:
+                segs.append("<b>%s</b>" % _esc(mm.group(1)))
+            else:
+                segs.append("<tt>%s</tt>" % _esc(mm.group(2)))
+            pos = mm.end()
+        if pos < len(line):
+            segs.append(_esc(line[pos:]))
+        lines.append(prefix + "".join(segs))
+    return "\n".join(lines)
+
+
+# Anthracite dark theme — forced, regardless of the desktop theme.
+DARK_CSS = b"""
+window, .background { background-color: #1e2128; color: #e6e6e6; }
+label, view, text { color: #e6e6e6; }
+entry {
+    background-color: #262b33; color: #e6e6e6; border: 1px solid #333a44;
+    border-radius: 6px; padding: 5px 8px; caret-color: #e6e6e6;
+}
+entry:focus { border-color: #4a7fb5; }
+button {
+    background-color: #2a3039; color: #e6e6e6; border: 1px solid #3a424d;
+    border-radius: 6px; padding: 5px 12px;
+}
+button label { color: #e6e6e6; }
+button:hover { background-color: #333b46; }
+.send-btn, .send-btn label {
+    background-color: #3a6ea5; color: #ffffff; font-weight: bold;
+    border: 1px solid #4a7fb5; border-radius: 6px; padding: 5px 16px;
+}
+.send-btn:hover, .send-btn:hover label { background-color: #4a7fb5; color: #ffffff; }
+combobox button, combobox box.linked button {
+    background-color: #262b33; color: #e6e6e6; border: 1px solid #333a44;
+    border-radius: 6px; padding: 3px 8px;
+}
+combobox button label, combobox cellview, combobox text { color: #e6e6e6; }
+combobox window, combobox menu, combobox popup, cellview {
+    background-color: #262b33; color: #e6e6e6;
+}
+combobox arrow { color: #e6e6e6; -gtk-icon-source: none; }
+spinbutton { background-color: #262b33; color: #e6e6e6; border: 1px solid #333a44; border-radius: 6px; }
+notebook, notebook > header, notebook > header > tabs { background-color: #1e2128; border: none; }
+notebook tab { background-color: #262b33; color: #b8c0cc; padding: 4px 14px; border: none; }
+notebook tab:checked { background-color: #2f3844; color: #ffffff; }
+notebook stack, notebook > stack { background-color: #1e2128; }
+separator { background-color: #333a44; }
+scrolledwindow { background-color: #171a20; }
+scrollbar { background-color: #1e2128; }
+scrollbar slider { background-color: #454d59; border-radius: 6px; min-width: 8px; min-height: 8px; }
+scrollbar slider:hover { background-color: #566070; }
+menu, popover, .menu { background-color: #262b33; color: #e6e6e6; }
+tooltip { background-color: #2a3039; color: #e6e6e6; }
+.bubble-me    { background-color: #4a3f1e; border-radius: 10px; padding: 8px 12px; }
+.bubble-orch  { background-color: #223a52; border-radius: 10px; padding: 8px 12px; }
+.bubble-worker{ background-color: #23401f; border-radius: 10px; padding: 8px 12px; }
+.bubble-sys   { background-color: #2a2f38; border-radius: 10px; padding: 8px 12px; }
+.md-table     { background-color: rgba(255,255,255,0.03); border-radius: 6px; padding: 4px 8px; }
+"""
+
+
+def _apply_dark_theme():
+    import gi
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, Gtk as _Gtk
+    provider = _Gtk.CssProvider()
+    provider.load_from_data(DARK_CSS)
+    screen = Gdk.Screen.get_default()
+    _Gtk.StyleContext.add_provider_for_screen(
+        screen, provider, _Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
 class Panel(Gtk.Window):
     def __init__(self):
         super().__init__(title="Minimal Agent")
-        self.set_default_size(int(config.get("ui", "panel_width", 460)),
-                              int(config.get("ui", "panel_height", 720)))
-        self.set_keep_above(bool(config.get("ui", "keep_above", True)))
+        self.set_default_size(int(config.get("ui", "panel_width", 560)),
+                              int(config.get("ui", "panel_height", 760)))
+        self.set_keep_above(bool(config.get("ui", "keep_above", False)))
         self._last_sig = ""
         self._srv_sig = ""
 
@@ -76,9 +194,9 @@ class Panel(Gtk.Window):
         outer.set_border_width(10)
         self.add(outer)
 
-        # ── header: title + tokens ──
+        # ── fixed header: title + tokens ──
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        title = Gtk.Label(label="Minimal Agent", xalign=0)
+        title = Gtk.Label(xalign=0)
         title.set_markup("<b>Minimal Agent</b>")
         header.pack_start(title, False, False, 0)
         self.tok_label = Gtk.Label(xalign=1)
@@ -86,49 +204,49 @@ class Panel(Gtk.Window):
         outer.pack_start(header, False, False, 0)
 
         self.orch_label = Gtk.Label(xalign=0)
-        self.orch_label.set_markup("<span color='#7a8595'>orchestrateur: —</span>")
         outer.pack_start(self.orch_label, False, False, 0)
 
-        self.workers_label = Gtk.Label(xalign=0)
-        self.workers_label.set_markup("<span color='#6ab06a'>workers: —</span>")
-        outer.pack_start(self.workers_label, False, False, 0)
-
-        # ── servers row ──
-        self.servers_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        # ── fixed server strip (always visible, no tab) ──
+        self.servers_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
         outer.pack_start(self.servers_box, False, False, 0)
+        outer.pack_start(Gtk.Separator(), False, False, 2)
 
-        # ── settings (native combo boxes) ──
-        self.settings_grid = Gtk.Grid(column_spacing=8, row_spacing=4)
-        self.settings_grid.set_margin_top(4)
-        outer.pack_start(self.settings_grid, False, False, 0)
-        self._combos = {}
-        outer.pack_start(Gtk.Separator(), False, False, 4)
+        # ── notebook: Discussion + Réglages ──
+        self.notebook = Gtk.Notebook()
+        outer.pack_start(self.notebook, True, True, 0)
 
-        # ── chat log ──
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_min_content_height(440)
-        scroller.set_vexpand(True)
-        self.log = Gtk.TextView()
-        self.log.set_editable(False)
-        self.log.set_cursor_visible(False)
-        self.log.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-        self.log_buf = self.log.get_buffer()
-        self.log_buf.create_tag("me", foreground="#c9a227", weight=Pango.Weight.BOLD)
-        self.log_buf.create_tag("orch", foreground="#5aa0ff")
-        self.log_buf.create_tag("worker", foreground="#6ab06a")
-        self.log_buf.create_tag("tool", foreground="#b3a06a", style=Pango.Style.ITALIC)
-        self.log_buf.create_tag("sys", foreground="#8b949e")
-        scroller.add(self.log)
-        outer.pack_start(scroller, True, True, 0)
+        # Discussion tab (chat bubbles)
+        chat_scroll = Gtk.ScrolledWindow()
+        chat_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        chat_scroll.set_vexpand(True)
+        self.chat_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.chat_box.set_margin_start(4)
+        self.chat_box.set_margin_end(4)
+        self.chat_box.set_margin_top(4)
+        chat_scroll.add(self.chat_box)
+        self.chat_scroll = chat_scroll
+        self.notebook.append_page(chat_scroll, Gtk.Label(label="Discussion"))
 
-        # ── compose ──
+        # Réglages tab (all the knobs)
+        set_scroll = Gtk.ScrolledWindow()
+        set_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.settings_grid = Gtk.Grid(column_spacing=10, row_spacing=8)
+        self.settings_grid.set_margin_start(10)
+        self.settings_grid.set_margin_top(10)
+        self.settings_grid.set_margin_end(10)
+        self.settings_grid.set_margin_bottom(10)
+        self._settings_rows = 0
+        set_scroll.add(self.settings_grid)
+        self.notebook.append_page(set_scroll, Gtk.Label(label="Réglages"))
+
+        # ── fixed compose bar (always visible) ──
         compose = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.entry = Gtk.Entry()
         self.entry.set_placeholder_text("Message à l'orchestrateur…")
         self.entry.connect("activate", self._on_send)
         compose.pack_start(self.entry, True, True, 0)
         send = Gtk.Button(label="Envoyer")
+        send.get_style_context().add_class("send-btn")
         send.connect("clicked", self._on_send)
         compose.pack_start(send, False, False, 0)
         outer.pack_start(compose, False, False, 0)
@@ -137,48 +255,156 @@ class Panel(Gtk.Window):
         self._refresh()
         GLib.timeout_add(POLL_MS, self._tick)
 
-    # ── settings: real dropdown lists ──
+    # ── settings: all the knobs, as real dropdowns / spinbuttons ──
     def _build_settings(self):
         ui = _read_ui()
         models = ui.get("models") or []
         cur_model = (ui.get("orchestrator") or {}).get("model", "")
         ovr = _read_overrides()
 
-        self._add_combo(0, "Modèle orchestrateur", models,
-                        ovr.get("roles.orchestrator", cur_model), "roles.orchestrator")
-        self._add_combo(1, "Modèle worker", models,
-                        ovr.get("roles.worker", ""), "roles.worker")
-        self._add_combo(2, "Effort orchestrateur", ["none", "low", "medium", "high"],
-                        ovr.get("limits.orchestrator_effort", "medium"), "limits.orchestrator_effort")
-        self._add_combo(3, "Avance projet (h)", ["1", "2", "4", "8"],
-                        str(ovr.get("daemon.idle_hours", "1")), "daemon.idle_hours", numeric=True)
-        self._add_combo(4, "Intervalle serveurs (s)", ["5", "10", "30", "60"],
-                        str(ovr.get("daemon.server_poll_s", "10")), "daemon.server_poll_s", numeric=True)
+        def sec(text):
+            lbl = Gtk.Label(xalign=0)
+            lbl.set_markup("<b>%s</b>" % _esc(text))
+            lbl.set_margin_top(6)
+            self.settings_grid.attach(lbl, 0, self._settings_rows, 2, 1)
+            self._settings_rows += 1
 
-    def _add_combo(self, row, label, options, current, key, numeric=False):
-        lbl = Gtk.Label(label=label, xalign=0)
-        self.settings_grid.attach(lbl, 0, row, 1, 1)
-        combo = Gtk.ComboBoxText()
-        for opt in options:
-            combo.append_text(str(opt))
-        # select current if present
-        model = combo.get_model()
-        sel = 0
-        for i, opt in enumerate(options):
-            if str(opt) == str(current):
-                sel = i
-                break
-        if options:
-            combo.set_active(sel)
-        combo.connect("changed", self._on_combo_changed, key, numeric)
-        self.settings_grid.attach(combo, 1, row, 1, 1)
-        self._combos[key] = combo
+        def combo(label, options, current, key):
+            lbl = Gtk.Label(label=label, xalign=0)
+            self.settings_grid.attach(lbl, 0, self._settings_rows, 1, 1)
+            cb = Gtk.ComboBoxText()
+            for opt in options:
+                cb.append_text(str(opt))
+            sel = 0
+            for i, opt in enumerate(options):
+                if str(opt) == str(current):
+                    sel = i
+                    break
+            if options:
+                cb.set_active(sel)
+            cb.connect("changed", self._on_combo, key)
+            self.settings_grid.attach(cb, 1, self._settings_rows, 1, 1)
+            self._settings_rows += 1
 
-    def _on_combo_changed(self, combo, key, numeric):
-        val = combo.get_active_text()
-        if val is None:
-            return
-        _set_override(key, int(val) if numeric else val)
+        def spin(label, value, lo, hi, step, key):
+            lbl = Gtk.Label(label=label, xalign=0)
+            self.settings_grid.attach(lbl, 0, self._settings_rows, 1, 1)
+            sp = Gtk.SpinButton.new_with_range(lo, hi, step)
+            try:
+                sp.set_value(float(value))
+            except Exception:
+                pass
+            sp.connect("value-changed", self._on_spin, key)
+            self.settings_grid.attach(sp, 1, self._settings_rows, 1, 1)
+            self._settings_rows += 1
+
+        # model -> provider map (from config models: each carries its provider)
+        model_prov = {}
+        try:
+            for m in (config.section("models") or []):
+                if m.get("id"):
+                    model_prov[m["id"]] = m.get("provider", "")
+        except Exception:
+            pass
+        eff_choices = ["none", "low", "medium", "high"]
+
+        def role_row(label, role_key, model_default, effort_default):
+            """One role line: [label] [model combo] [provider combo] [effort combo]."""
+            r = self._settings_rows
+            self.settings_grid.attach(Gtk.Label(label=label, xalign=0), 0, r, 1, 1)
+
+            mcur = ovr.get(role_key + ".model", model_default or (models[0] if models else ""))
+            pcur = ovr.get(role_key + ".provider", model_prov.get(mcur, ""))
+            ecur = ovr.get(role_key + ".effort", effort_default or "medium")
+
+            mcombo = Gtk.ComboBoxText()
+            mcombo.set_size_request(150, -1)
+            for mid in (models or ["(aucun)"]):
+                mcombo.append_text(mid)
+            msel = 0
+            for i, mid in enumerate(models or ["(aucun)"]):
+                if mid == mcur:
+                    msel = i
+                    break
+            if models:
+                mcombo.set_active(msel)
+            self.settings_grid.attach(mcombo, 1, r, 1, 1)
+
+            pcombo = Gtk.ComboBoxText()
+            pcombo.set_size_request(120, -1)
+            provs = sorted(set(model_prov.values())) or [pcur or "ollama-cloud"]
+            for pv in provs:
+                pcombo.append_text(pv)
+            psel = 0
+            for i, pv in enumerate(provs):
+                if pv == pcur:
+                    psel = i
+                    break
+            pcombo.set_active(psel)
+            self.settings_grid.attach(pcombo, 2, r, 1, 1)
+
+            ecombo = Gtk.ComboBoxText()
+            for ev in eff_choices:
+                ecombo.append_text(ev)
+            esel = eff_choices.index(ecur) if ecur in eff_choices else 2
+            ecombo.set_active(esel)
+            self.settings_grid.attach(ecombo, 3, r, 1, 1)
+
+            # picking a model auto-fills its provider
+            def on_model(cb, key=role_key, pcombo=pcombo, provs=provs):
+                mid = cb.get_active_text()
+                if mid is None:
+                    return
+                _set_override(key + ".model", mid)
+                pv = model_prov.get(mid)
+                if pv and pv in provs:
+                    pcombo.set_active(provs.index(pv))
+                    _set_override(key + ".provider", pv)
+
+            mcombo.connect("changed", on_model)
+            pcombo.connect("changed", lambda cb, k=role_key: _set_override(k + ".provider", cb.get_active_text()))
+            ecombo.connect("changed", lambda cb, k=role_key: _set_override(k + ".effort", cb.get_active_text()))
+            self._settings_rows += 1
+
+        sec("Orchestrateur")
+        role_row("Orchestrateur", "roles.orchestrator",
+                 cur_model, "medium")
+
+        sec("Workers (modèle / provider / effort)")
+        try:
+            worker_def = (config.section("roles").get("worker") or {}).get("model", "")
+        except Exception:
+            worker_def = ""
+        for n in range(1, 6):
+            wname = "worker_%02d" % n
+            role_row("Worker %d" % n, "roles." + wname, worker_def, "low")
+
+        sec("Daemon")
+        spin("Avance projet (h)", ovr.get("daemon.idle_hours", 1), 1, 24, 1, "daemon.idle_hours")
+        spin("Poll inbox (s)", ovr.get("daemon.inbox_poll", 1.5), 0.5, 30, 0.5, "daemon.inbox_poll")
+        spin("Backoff todo (s)", ovr.get("daemon.backoff_s", 60), 10, 600, 10, "daemon.backoff_s")
+        spin("Poll serveurs (s)", ovr.get("daemon.server_poll_s", 10), 2, 120, 2, "daemon.server_poll_s")
+
+        sec("Limites")
+        spin("Max rounds", ovr.get("limits.max_rounds", 8), 1, 50, 1, "limits.max_rounds")
+        spin("Top tools", ovr.get("tools.top_n", 8), 1, 30, 1, "tools.top_n")
+        spin("Messages UI max", ovr.get("limits.ui_max_messages", 200), 20, 2000, 20,
+             "limits.ui_max_messages")
+
+        hint = Gtk.Label(xalign=0)
+        hint.set_markup("<span size='small' color='#8b949e'>Appliqué au prochain tour "
+                        "(state/overrides.json)</span>")
+        hint.set_margin_top(8)
+        self.settings_grid.attach(hint, 0, self._settings_rows, 4, 1)
+        self._settings_rows += 1
+
+    def _on_combo(self, cb, key):
+        val = cb.get_active_text()
+        if val is not None:
+            _set_override(key, val)
+
+    def _on_spin(self, sp, key):
+        _set_override(key, sp.get_value())
 
     # ── send ──
     def _on_send(self, _w):
@@ -198,7 +424,7 @@ class Panel(Gtk.Window):
         tc = d.get("tool_calls") or []
         lm = ms[-1]["ts"] if ms else 0
         lt = tc[-1]["ts"] if tc else 0
-        return "%d:%s:%d:%s" % (len(ms), lm, len(tc), lt)
+        return "%d:%s:%d:%s:%s" % (len(ms), lm, len(tc), lt, bool(d.get("reasoning")))
 
     def _refresh(self):
         d = _read_ui()
@@ -210,12 +436,8 @@ class Panel(Gtk.Window):
 
         o = d.get("orchestrator") or {}
         prov = " (%s)" % o["provider"] if o.get("provider") else ""
-        self.orch_label.set_markup("<span color='#7a8595'>orchestrateur: %s%s</span>"
+        self.orch_label.set_markup("<span color='#9aa4b2'>orchestrateur: %s%s</span>"
                                    % (o.get("model", "—"), prov))
-
-        w = d.get("workers") or []
-        self.workers_label.set_markup("<span color='#6ab06a'>workers: %s</span>"
-                                      % (", ".join(w) if w else "—"))
 
         srv_sig = json.dumps(d.get("servers") or [])
         if srv_sig != self._srv_sig:
@@ -225,59 +447,158 @@ class Panel(Gtk.Window):
         sig = self._sig(d)
         if sig != self._last_sig:
             self._last_sig = sig
-            self._render_log(d)
+            self._render_chat(d)
 
     def _render_servers(self, servers):
         for c in self.servers_box.get_children():
             c.destroy()
         if not servers:
             lbl = Gtk.Label()
-            lbl.set_markup("<span color='#8b949e'>serveurs: —</span>")
+            lbl.set_markup("<span color='#8b949e' size='small'>serveurs: —</span>")
             self.servers_box.pack_start(lbl, False, False, 0)
         else:
             for s in servers:
                 up = bool(s.get("up"))
-                lbl = Gtk.Label()
                 color = "#3fb950" if up else "#8b949e"
                 mark = "●" if up else "○"
-                lbl.set_markup("<span color='%s'>%s %s</span>" % (color, mark, s.get("name")))
+                lbl = Gtk.Label()
+                lbl.set_markup("<span color='%s' size='small'>%s %s</span>"
+                               % (color, mark, _esc(s.get("name"))))
                 self.servers_box.pack_start(lbl, False, False, 0)
         self.servers_box.show_all()
 
-    def _render_log(self, d):
-        self.log_buf.set_text("")
+    # ── chat bubbles ──
+    def _render_chat(self, d):
+        for c in self.chat_box.get_children():
+            c.destroy()
         items = []
         for c in d.get("tool_calls") or []:
             items.append((c.get("ts", 0), "tool", c))
         for m in d.get("messages") or []:
             items.append((m.get("ts", 0), "msg", m))
         items.sort(key=lambda x: x[0])
-        for ts, kind, data in items[-200:]:
-            if kind == "tool":
-                self._append("▸ %s: %s\n" % (data.get("agent"), data.get("command")), "tool")
-            else:
-                agent = data.get("agent", "?")
-                k = kind
-                if data.get("kind") == "from_user" or agent == "moi":
-                    tag = "me"
-                elif data.get("kind") == "to_user" or agent == "orchestrator":
-                    tag = "orch"
-                elif str(agent).startswith("worker"):
-                    tag = "worker"
-                else:
-                    tag = "sys"
-                self._append("[%s] %s\n" % (agent, data.get("text", "")), tag)
-        # scroll to bottom
-        adj = self.log.get_parent().get_vadjustment() if self.log.get_parent() else None
-        end = self.log_buf.get_end_iter()
-        self.log.scroll_to_iter(end, 0.0, False, 0.0, 1.0)
+        items = items[-200:]
+        reasoning = (d.get("reasoning") or "").strip()
 
-    def _append(self, text, tag):
-        end = self.log_buf.get_end_iter()
-        self.log_buf.insert_with_tags_by_name(end, text, tag)
+        for idx, (ts, kind, data) in enumerate(items):
+            if kind == "tool":
+                self._add_tool_bubble(data)
+            else:
+                is_last = (idx == len(items) - 1)
+                self._add_msg_bubble(data, reasoning if is_last else "")
+        GLib.idle_add(self._scroll_bottom)
+
+    def _add_tool_bubble(self, data):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        row.set_halign(Gtk.Align.START)
+        lbl = Gtk.Label(xalign=0)
+        lbl.set_line_wrap(True)
+        lbl.set_selectable(True)
+        lbl.set_markup("<span size='small' color='#b3a06a' font_family='monospace'>▸ %s: %s</span>"
+                       % (_esc(data.get("agent")), _esc(data.get("command"))))
+        row.pack_start(lbl, False, False, 0)
+        self.chat_box.pack_start(row, False, False, 0)
+        self.chat_box.show_all()
+
+    def _add_msg_bubble(self, data, reasoning):
+        agent = str(data.get("agent", "?"))
+        kind = data.get("kind", "msg")
+        if agent == "moi" or kind == "from_user":
+            cls, align, author = "bubble-me", Gtk.Align.END, "moi"
+        elif kind == "worker_report" or agent.startswith("worker"):
+            cls, align, author = "bubble-worker", Gtk.Align.START, agent
+        elif kind == "to_user" or agent == "orchestrator":
+            cls, align, author = "bubble-orch", Gtk.Align.START, "orchestrateur"
+        else:
+            cls, align, author = "bubble-sys", Gtk.Align.START, agent
+
+        outer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        outer_row.set_halign(align)
+        bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        bubble.get_style_context().add_class(cls)
+        bubble.set_size_request(120, -1)
+
+        head = Gtk.Label(xalign=0)
+        head.set_markup("<span size='small' weight='bold'>%s</span>" % _esc(author))
+        bubble.pack_start(head, False, False, 0)
+
+        self._render_blocks(bubble, data.get("text", ""))
+
+        if reasoning:
+            r = Gtk.Label(xalign=0)
+            r.set_line_wrap(True)
+            r.set_selectable(True)
+            r.set_markup("<span size='small' color='#8b949e' style='italic'>%s</span>"
+                         % _esc(reasoning))
+            bubble.pack_start(r, False, False, 0)
+
+        outer_row.pack_start(bubble, False, False, 0)
+        self.chat_box.pack_start(outer_row, False, False, 0)
+        self.chat_box.show_all()
+
+    def _render_blocks(self, bubble, text):
+        """Split a message into text runs and pipe-table blocks. Text runs -> markup
+        Labels; tables -> a real Gtk.Grid (columns actually aligned, per-cell selectable)."""
+        lines = str(text).split("\n")
+        buf = []
+        i = 0
+
+        def flush():
+            if buf:
+                lbl = Gtk.Label(xalign=0)
+                lbl.set_line_wrap(True)
+                lbl.set_selectable(True)
+                lbl.set_use_markup(True)
+                lbl.set_markup(_md_to_markup("\n".join(buf)))
+                bubble.pack_start(lbl, False, False, 0)
+                del buf[:]
+
+        while i < len(lines):
+            line = lines[i]
+            if re.match(r"^\s*\|.*\|\s*$", line):
+                # gather the whole table block
+                table = []
+                while i < len(lines) and re.match(r"^\s*\|.*\|\s*$", lines[i]):
+                    table.append(lines[i])
+                    i += 1
+                flush()
+                self._render_table(bubble, table)
+                continue
+            buf.append(line)
+            i += 1
+        flush()
+
+    def _render_table(self, bubble, rows):
+        # drop the |---|---| separator, split cells
+        grid = Gtk.Grid(column_spacing=16, row_spacing=2)
+        grid.set_margin_top(2)
+        grid.set_margin_bottom(2)
+        grid.get_style_context().add_class("md-table")
+        r = 0
+        for line in rows:
+            if re.match(r"^\s*\|[\s:|-]+\|\s*$", line):
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            for cidx, cell in enumerate(cells):
+                lbl = Gtk.Label(xalign=0)
+                lbl.set_selectable(True)
+                lbl.set_use_markup(True)
+                weight = "bold" if r == 0 else "normal"
+                lbl.set_markup("<span weight='%s'>%s</span>"
+                               % (weight, _md_inline(cell)))
+                grid.attach(lbl, cidx, r, 1, 1)
+            r += 1
+        bubble.pack_start(grid, False, False, 0)
+
+    def _scroll_bottom(self):
+        adj = self.chat_scroll.get_vadjustment()
+        if adj:
+            adj.set_value(adj.get_upper() - adj.get_page_size())
+        return False
 
 
 def run():
+    _apply_dark_theme()
     win = Panel()
     win.connect("destroy", Gtk.main_quit)
     win.show_all()

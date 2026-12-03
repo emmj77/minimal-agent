@@ -23,7 +23,9 @@ def _sleep(seconds):
 
 def _run_turn(text=None, effort=None):
     """One tour: optionally seeded with a user message, then pump until idle."""
-    level = effort or (rerank.effort_of(text) if text else "medium")
+    level = (effort
+             or config.get("roles", "orchestrator.effort")
+             or (rerank.effort_of(text) if text else "medium"))
     s = Session(effort=level, task=text or "advance")
     if text:
         s.user_says(text)
@@ -40,10 +42,19 @@ def _pending_user():
 
 
 def _server_status():
-    """Probe each configured local server -> [{name, port, up}]."""
+    """Probe each configured server -> [{name, port, proc, up}].
+    A server is either a TCP port (port:) or a running process (proc:), e.g. GUI apps."""
     lst = config.get("servers", "liste", []) or []
-    return [{"name": s.get("name", "?"), "port": s.get("port"),
-             "up": stats.port_up(s.get("port"))} for s in lst if s.get("port")]
+    out = []
+    for s in lst:
+        name = s.get("name", "?")
+        if s.get("port"):
+            out.append({"name": name, "port": s.get("port"),
+                        "up": stats.port_up(s.get("port"))})
+        elif s.get("proc"):
+            out.append({"name": name, "proc": s.get("proc"),
+                        "up": stats.proc_up(s.get("proc"))})
+    return out
 
 
 def _todo_unfinished():

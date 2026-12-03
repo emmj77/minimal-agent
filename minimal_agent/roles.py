@@ -46,12 +46,17 @@ def _worker_task_block(name):
 
 
 def _worker_model_effort(name):
-    """The first task dictates the worker's model + effort (empty -> role defaults)."""
+    """The first task dictates the worker's model + effort (empty -> the worker's own
+    pinned settings from state/overrides.json, else role defaults)."""
     tasks = todo.tasks(name)
-    if not tasks:
-        return None, None
-    t = tasks[0]
-    return (t.get("model") or None), (t.get("effort") or None)
+    if tasks:
+        t = tasks[0]
+        m, e = t.get("model") or None, t.get("effort") or None
+        if m or e:
+            return m, e
+    # pinned per-worker override (panel: roles.worker_01.model / .effort)
+    return (config.get("roles", name + ".model") or None,
+            config.get("roles", name + ".effort") or None)
 
 
 def _worker_tasks_text(name):

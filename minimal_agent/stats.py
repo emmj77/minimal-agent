@@ -57,6 +57,29 @@ def port_up(port):
     return _port_up(port)
 
 
+def proc_up(name):
+    """Is a process whose command name matches `name` running? (for GUI apps like Krita,
+    Blender, Unity that expose no TCP port). Matches against /proc/*/comm and cmdline."""
+    import os
+    needle = str(name).lower()
+    if not needle:
+        return False
+    try:
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open("/proc/%s/comm" % pid) as fh:
+                    comm = fh.read().strip().lower()
+                if needle in comm:
+                    return True
+            except Exception:
+                pass
+    except Exception:
+        return False
+    return False
+
+
 def system_info(servers=()):
     """RAM + running local servers, for the orchestrator's control panel."""
     mem_total = mem_avail = None

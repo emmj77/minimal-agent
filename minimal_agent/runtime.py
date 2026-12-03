@@ -76,6 +76,8 @@ class Agent:
                 stats.orch_call()
             msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
                              model=self.model_name, effort=self.effort)
+            if msg.get("_reasoning"):
+                ui.set_reasoning(msg["_reasoning"])   # show chain-of-thought in the panel
             calls = msg.get("tool_calls") or []
             self.messages.append({
                 "role": "assistant",
@@ -149,12 +151,16 @@ class Agent:
             self.sent_to_orchestrator = True
             BUS.send("orchestrator", self.name, text)
             stats.worker_done(self.name, text)
+            if self.name != "orchestrator":     # surface worker -> orchestrator in the UI
+                ui.add_message(self.name, text, kind="worker_report")
             return {"status": "ok", "result": "reported to orchestrator"}
 
         # worker_XX (or anything else) -> that channel's inbox
         if self.name == "orchestrator":
             stats.delegate(channel, text)
         BUS.send(channel, self.name, text)
+        if self.name != "orchestrator":         # surface worker <-> worker in the UI
+            ui.add_message(self.name + "→" + channel, text, kind="worker_report")
         return {"status": "ok", "result": "delivered to " + channel}
 
     # ── report safety net ──

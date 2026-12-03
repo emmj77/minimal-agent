@@ -30,8 +30,10 @@ def _spec_from(prov_name, model, temperature, timeout, effort=None):
 
 def _resolve(role):
     r = config.section("roles").get(role) or {}
-    return _spec_from(r.get("provider"), r.get("model"),
-                      r.get("temperature", 0.2), r.get("timeout", 120))
+    prov = config.get("roles", role + ".provider") or r.get("provider")
+    mod = config.get("roles", role + ".model") or r.get("model")
+    eff = config.get("roles", role + ".effort") or None
+    return _spec_from(prov, mod, r.get("temperature", 0.2), r.get("timeout", 120), eff)
 
 
 def _fallback(role):
@@ -59,7 +61,13 @@ def _post(spec, messages, tools, tool_choice):
                                  data=data, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=spec["timeout"]) as resp:
         payload = json.load(resp)
-    return payload["choices"][0]["message"], payload.get("usage") or {}
+    msg = payload["choices"][0]["message"]
+    # some providers expose the chain of thought as `reasoning` or `reasoning_content`
+    reasoning = msg.get("reasoning") or msg.get("reasoning_content") or ""
+    if reasoning:
+        msg = dict(msg)
+        msg["_reasoning"] = reasoning            # internal key, not sent back to any API
+    return msg, payload.get("usage") or {}
 
 
 def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None, effort=None):

@@ -29,7 +29,7 @@ def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
             "workers": [], "servers": [], "models": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
-            "pending_for_user": 0, "thinking": False}
+            "pending_for_user": 0, "thinking": False, "reasoning": ""}
 
 
 def _load():
@@ -73,10 +73,17 @@ def set_workers(names):
 
 
 def set_servers(servers):
-    """servers = [{name, port, up}] — status probes for the applet."""
+    """servers = [{name, port|proc, up}] — status probes for the panel."""
     d = _load()
-    d["servers"] = [{"name": s["name"], "port": s["port"], "up": bool(s.get("up"))}
-                    for s in servers]
+    out = []
+    for s in servers:
+        e = {"name": s["name"], "up": bool(s.get("up"))}
+        if s.get("port") is not None:
+            e["port"] = s["port"]
+        if s.get("proc") is not None:
+            e["proc"] = s["proc"]
+        out.append(e)
+    d["servers"] = out
     _save(d)
 
 
@@ -97,6 +104,13 @@ def set_thinking(flag):
     """Toggle the 'model is thinking/writing' indicator the applet shows as animated …"""
     d = _load()
     d["thinking"] = bool(flag)
+    _save(d)
+
+
+def set_reasoning(text):
+    """Store the last chain-of-thought so the panel can show it in plain text under the reply."""
+    d = _load()
+    d["reasoning"] = str(text or "")
     _save(d)
 
 

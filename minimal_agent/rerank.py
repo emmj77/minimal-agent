@@ -170,6 +170,30 @@ def pick_tools(task, n=None):
     return picked
 
 
+def pick_skills(task, allowed_ids=None, n=None):
+    """Propose the top-N skills most relevant to `task`, from agent.db.
+
+    allowed_ids (list) restricts the candidate set to the active project's skills; None = all.
+    Returns [{id,title,description,tags}], best-first. If no task, returns a compact sample."""
+    if n is None:
+        n = int(config.get("skills", "top_n", 20))
+    from . import agentdb
+    pool = agentdb.skills_all()
+    if allowed_ids:
+        allow = {int(i) for i in allowed_ids}
+        pool = [s for s in pool if s["id"] in allow]
+    if not pool:
+        return []
+    if not task:
+        return pool[:n]
+    cut = int(config.get("limits", "rerank_doc_slice", 400))
+    docs = [("%s %s %s" % (s["title"], s["tags"] or "", s["description"] or ""))[:cut]
+            for s in pool]
+    idx = _top_indices(docs, task, n)
+    return [{"id": pool[i]["id"], "title": pool[i]["title"],
+             "description": pool[i]["description"], "tags": pool[i]["tags"]} for i in idx]
+
+
 # ── terminal return filter (the reranker triages command output) ──────────────
 ERROR_HINTS = ("error", "erreur", "denied", "refusé", "refused", "not found",
                "no such", "cannot", "impossible", "failed", "échec", "traceback",

@@ -103,7 +103,8 @@ todo:
   notify_done: true                      # push a line to the UI on each step, without waking the orchestrator
 
 skills:
-  db_path: "state/skill.db"              # id + tags + short body, referenced by id when delegating
+  db_path: "state/skill.db"              # legacy; skills now live in agent.db
+  top_n: 20                              # how many skills the reranker proposes per task
 
 tools:
   source: "tools"                        # optional seed dir for the initial catalog import
@@ -156,7 +157,7 @@ prompts:
     You decide, for each worker task, which `model` it uses and its `effort` (reasoning
     level). Choose `model` ONLY from this list of available models:
     {models}
-    To choose a skill id, list the catalog: sqlite3 state/skill.db "select id,name,tags from skills"
+    To choose a skill id, list the catalog: sqlite3 state/agent.db "select id,title,tags from skills"
     The harness auto-injects each task and its skill into the worker's context and starts it.
     CRITICAL: after writing the task file(s), STOP. Do NOT sleep, do NOT poll, do NOT wait
     for the worker with 'sleep' or loops — just give your short reply and end your turn. The
@@ -166,6 +167,9 @@ prompts:
 
     SKILL CATALOG:
     {catalog}
+
+    PROJECT (the active project and the rules the worker must obey):
+    {project}
 
     MEMORY (recent one-line recap of what happened — your running context):
     {memory}

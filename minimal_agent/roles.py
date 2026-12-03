@@ -2,7 +2,7 @@
 dynamic parts (skill catalog, RAM/workers/servers, the worker's tasks+skills) are injected
 here at build time — fixed text in config, what moves built at runtime.
 """
-from . import config, memory, model, rerank, skills, stats, todo
+from . import config, memory, model, project, rerank, skills, stats, todo
 from . import runtime
 
 
@@ -19,13 +19,32 @@ def _runtime_block(servers):
 
 def make_orchestrator(cwd=None, session=None, servers=(), task=None):
     tpl = config.get("prompts", "orchestrator", "")
-    system = tpl.replace("{catalog}", skills.catalog() or "(no skills)")
+    # catalog: project-restricted (if a project is loaded) then task-reranked, capped
+    allowed = project.allowed_skills()
+    picked_skills = rerank.pick_skills(task, allowed_ids=allowed)
+    cat_lines = ["#%d %s [%s]: %s" % (s["id"], s["title"], s["tags"] or "",
+                                      s["description"] or "") for s in picked_skills]
+    system = tpl.replace("{catalog}", "\n".join(cat_lines) or "(no skills)")
     picked = rerank.pick_models(task) if task else model.curated()
     models_line = ", ".join("%s (%s)" % (m.get("id"), m.get("provider")) for m in picked) or "(none)"
     system = system.replace("{models}", models_line)
     system = system.replace("{memory}", memory.read() or "(no history yet)")
     system = system.replace("{runtime}", _runtime_block(servers))
+    system = system.replace("{project}", _project_block())
     return runtime.Agent("orchestrator", system, cwd=cwd, session=session)
+
+
+def _project_block():
+    """One line on the active project and its rules, injected via {project}."""
+    p = project.active()
+    if not p:
+        return "no project loaded (all skills available; worker has no project restrictions)"
+    r = p.get("rules") or {}
+    wz = ", ".join(project.write_zones()) or "(none)"
+    return ("project '%s' — write zones: %s | create_folder: %s | network: %s | skills: %s"
+            % (p.get("slug"), wz, project.create_folder(), project.network(),
+               "restricted to %d" % len(project.allowed_skills()) if project.allowed_skills()
+               else "all"))
 
 
 def _worker_task_block(name):

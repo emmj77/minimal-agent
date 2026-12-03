@@ -13,7 +13,7 @@ from minimal_agent import roles, model
 CALLS = {"n": 0}
 
 
-def fake_chat(messages, tools=None, tool_choice=None):
+def fake_chat(messages, tools=None, tool_choice=None, role="orchestrator"):
     sys_role = messages[0]["content"]
     last = messages[-1]
     if "orchestrator" in sys_role.lower():

@@ -1,8 +1,13 @@
 """Single config loader. Nothing in the codebase hardcodes a path or a setting:
 every value comes from ma_config.yaml, looked up here.
 
+Secrets (API keys) live apart, in secrets.yaml (chmod 600, gitignored), reached
+through secret(). The config only names which secret a provider uses — it never
+holds a key itself. That keeps ma_config safe to version.
+
 Location bootstrap: the config lives at <project>/ma_config.yaml by default; the
-MA_CONFIG env var can point elsewhere. This is the ONLY path the code computes.
+MA_CONFIG env var can point elsewhere. Secrets: <project>/secrets.yaml, MA_SECRETS
+override. These are the ONLY paths the code computes.
 """
 import os
 
@@ -10,6 +15,7 @@ import yaml
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _CACHE = None
+_SECRETS = None
 
 
 def _load():
@@ -22,6 +28,19 @@ def _load():
     return _CACHE
 
 
+def _load_secrets():
+    global _SECRETS
+    if _SECRETS is not None:
+        return _SECRETS
+    path = os.environ.get("MA_SECRETS", os.path.join(_ROOT, "secrets.yaml"))
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            _SECRETS = yaml.safe_load(fh) or {}
+    except FileNotFoundError:
+        _SECRETS = {}
+    return _SECRETS
+
+
 def get(section, key, default=None):
     """Read config[section][key] with a default."""
     return (_load().get(section) or {}).get(key, default)
@@ -32,7 +51,13 @@ def section(name):
     return _load().get(name) or {}
 
 
+def secret(name, default=None):
+    """Read one API key from secrets.yaml by name."""
+    return _load_secrets().get(name, default)
+
+
 def reload():
-    """Drop the cache (tests / config edits)."""
-    global _CACHE
+    """Drop both caches (tests / config edits)."""
+    global _CACHE, _SECRETS
     _CACHE = None
+    _SECRETS = None

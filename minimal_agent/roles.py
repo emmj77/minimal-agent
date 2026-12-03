@@ -79,7 +79,7 @@ class Orchestrator(agent_mod.Agent):
         """Like the base loop, but the `delegate` tool spawns a fresh worker."""
         trace = []
         for _ in range(agent_mod._max_rounds()):
-            msg = agent_mod.model.chat(self.messages, tools=self.tools)
+            msg = agent_mod.model.chat(self.messages, tools=self.tools, role=self.name)
             calls = msg.get("tool_calls") or []
             self.messages.append({
                 "role": "assistant",
@@ -134,7 +134,7 @@ class Worker(agent_mod.Agent):
         """Same loop as the base, but every command + output goes to log.db untruncated."""
         trace = []
         for _ in range(agent_mod._max_rounds()):
-            msg = agent_mod.model.chat(self.messages, tools=self.tools)
+            msg = agent_mod.model.chat(self.messages, tools=self.tools, role=self.name)
             calls = msg.get("tool_calls") or []
             self.messages.append({
                 "role": "assistant",

@@ -27,7 +27,7 @@ class Agent:
         """Run one turn. Returns the assistant's final text and the trace of calls."""
         trace = []
         for _ in range(_max_rounds()):
-            msg = model.chat(self.messages, tools=self.tools)
+            msg = model.chat(self.messages, tools=self.tools, role=self.name)
             calls = msg.get("tool_calls") or []
             self.messages.append({
                 "role": "assistant",

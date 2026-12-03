@@ -1,13 +1,35 @@
 # Minimal Agent — single source of truth.
 # No path, model setting, timeout or rule is hardcoded in the code: everything lives here.
-# The only bootstrap is the location of THIS file (overridable with MA_CONFIG).
+# API keys are NOT here: they live in secrets.yaml (chmod 600, gitignored), named below.
 
-model:
-  base_url: "http://127.0.0.1:8091/v1"   # local OpenAI-compatible endpoint
-  model: "LFM3-1.7B-Q4_K_M.gguf"
-  api_key: ""                            # empty for a local model
-  temperature: 0.2
-  timeout: 120                           # seconds per model call
+# ── Providers: OpenAI-compatible endpoints. `secret` names a key in secrets.yaml. ──
+providers:
+  ollama-cloud:      { base_url: "https://ollama.com/v1",                                secret: "ollama_cloud" }
+  deepseek:          { base_url: "https://api.deepseek.com/v1",                          secret: "deepseek" }
+  gemini:            { base_url: "https://generativelanguage.googleapis.com/v1beta/openai", secret: "gemini" }
+  groq:              { base_url: "https://api.groq.com/openai/v1",                        secret: "groq" }
+  xai:               { base_url: "https://api.x.ai/v1",                                   secret: "xai" }
+  mistral:           { base_url: "https://api.mistral.ai/v1",                             secret: "mistral" }
+  alibaba:           { base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", secret: "alibaba" }
+  openrouter:        { base_url: "https://openrouter.ai/api/v1",                          secret: "openrouter" }
+  nvidia:            { base_url: "https://integrate.api.nvidia.com/v1",                    secret: "nvidia" }
+  xiaomi-tokenplan:  { base_url: "https://token-plan-sgp.xiaomimimo.com/v1",              secret: "xiaomi_tokenplan" }
+  local:             { base_url: "http://127.0.0.1:8091/v1",                              secret: "" }
+
+# ── Roles: which provider+model each role runs, with an optional fallback. ──
+roles:
+  orchestrator:
+    provider: ollama-cloud
+    model: deepseek-v4.1-flash
+    temperature: 0.2
+    timeout: 180
+    fallback: { provider: xiaomi-tokenplan, model: mimo-v2.6-flash }
+  worker:
+    provider: ollama-cloud
+    model: "gemma4:31b"
+    temperature: 0.2
+    timeout: 180
+    fallback: { provider: ollama-cloud, model: deepseek-v4.1-flash }
 
 shell:
   interpreter: "/bin/bash"

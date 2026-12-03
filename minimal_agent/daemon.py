@@ -58,6 +58,7 @@ def run():
     last_server = 0.0
     # publish server status right away so the applet shows it at once
     ui.set_servers(_server_status())
+    ui.set_models([m.get("id") for m in (config.section("models") or []) if m.get("id")])
     last_server = time.time()
     # light startup: announce, do NOT explore (keep the first tour cheap)
     _run_turn("Tu es en veille. Réponds juste 'prêt' en une ligne.", effort="none")

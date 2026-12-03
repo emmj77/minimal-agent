@@ -9,6 +9,7 @@ Location bootstrap: the config lives at <project>/ma_config.yaml by default; the
 MA_CONFIG env var can point elsewhere. Secrets: <project>/secrets.yaml, MA_SECRETS
 override. These are the ONLY paths the code computes.
 """
+import json
 import os
 
 import yaml
@@ -16,6 +17,8 @@ import yaml
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _CACHE = None
 _SECRETS = None
+_OVR = None
+_OVR_MTIME = None
 
 
 def _load():
@@ -26,6 +29,26 @@ def _load():
     with open(path, "r", encoding="utf-8") as fh:
         _CACHE = yaml.safe_load(fh) or {}
     return _CACHE
+
+
+def _overrides():
+    """Live overrides written by the applet (state/overrides.json). Reloaded when the
+    file's mtime changes, so a UI change takes effect without restarting the daemon."""
+    global _OVR, _OVR_MTIME
+    path = os.path.join(_ROOT, "state", "overrides.json")
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return {}
+    if _OVR is not None and mt == _OVR_MTIME:
+        return _OVR
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            _OVR = json.load(fh) or {}
+    except Exception:
+        _OVR = {}
+    _OVR_MTIME = mt
+    return _OVR
 
 
 def _load_secrets():
@@ -42,12 +65,19 @@ def _load_secrets():
 
 
 def get(section, key, default=None):
-    """Read config[section][key] with a default."""
+    """Read config[section][key], with a live override and a default."""
+    ovr = _overrides()
+    k = "%s.%s" % (section, key)
+    if k in ovr:
+        return ovr[k]
     return (_load().get(section) or {}).get(key, default)
 
 
 def top(key, default=None):
-    """Read a top-level scalar config key (not inside a section)."""
+    """Read a top-level scalar config key (not inside a section), with override."""
+    ovr = _overrides()
+    if key in ovr:
+        return ovr[key]
     return _load().get(key, default)
 
 

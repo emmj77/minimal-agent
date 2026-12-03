@@ -27,7 +27,7 @@ def _inbox_path():
 
 def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
-            "workers": [], "servers": [], "messages": [], "tool_calls": [],
+            "workers": [], "servers": [], "models": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
             "pending_for_user": 0}
 
@@ -77,6 +77,13 @@ def set_servers(servers):
     d = _load()
     d["servers"] = [{"name": s["name"], "port": s["port"], "up": bool(s.get("up"))}
                     for s in servers]
+    _save(d)
+
+
+def set_models(ids):
+    """The curated model ids, for the applet's model dropdown."""
+    d = _load()
+    d["models"] = [str(x) for x in ids]
     _save(d)
 
 

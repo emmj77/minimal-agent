@@ -60,6 +60,38 @@ def apply_pronunciation(text: str, table: dict | None) -> str:
     return text
 
 
+def split_channels(text: str) -> tuple[str, str]:
+    """Separate assistant output into (spoken, data).
+
+    spoken = natural prose the voice reads aloud.
+    data   = tables, code blocks and their ilk: shown in the message, NOT spoken.
+    """
+    if not text:
+        return "", ""
+    blocks: list[str] = []
+
+    def grab(m):
+        blocks.append(m.group(0))
+        return "\n"
+
+    t = text
+    t = _FENCE.sub(grab, t)                 # fenced code
+    # whole markdown tables: contiguous lines that contain '|'
+    kept = []
+    tbl: list[str] = []
+    for line in t.splitlines():
+        if line.count("|") >= 2:
+            tbl.append(line)
+        else:
+            if tbl:
+                blocks.append("\n".join(tbl)); tbl = []
+            kept.append(line)
+    if tbl:
+        blocks.append("\n".join(tbl))
+    spoken = "\n".join(kept)
+    return speakable(spoken), "\n\n".join(b.strip() for b in blocks if b.strip())
+
+
 def speakable(text: str, pronounce: dict | None = None) -> str:
     """Return plain, speakable French text from markdown-ish assistant output."""
     if not text:

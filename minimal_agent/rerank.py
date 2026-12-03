@@ -107,6 +107,32 @@ def effort_of(query, floor=None):
     return level
 
 
+def pick_models(task, n=None):
+    """Pick the top-N curated models most relevant to `task`, by reranking its tags.
+
+    Returns [{id, provider, tags}], best-first. Small tasks (effort none/low) put the
+    local model first. Falls back to the first N curated models if the reranker is down."""
+    models = config.section("models") or []
+    if not models:
+        return []
+    if n is None:
+        n = int(config.get("limits", "models_top_n", 5))
+    ranked = rerank(task, [m.get("tags", "") or m.get("id", "") for m in models])
+    if not ranked:
+        picked = models[:n]
+    else:
+        picked = [models[i] for i, _ in ranked[:n]]
+    local_first = str(config.top("local_first_below_effort", "") or "").lower()
+    if local_first and effort_rank(effort_of(task)) <= effort_rank(local_first):
+        picked = sorted(picked, key=lambda m: 0 if m.get("provider") == "local" else 1)
+    return picked
+
+
+def effort_rank(level):
+    order = {"none": 0, "low": 1, "medium": 2, "high": 3}
+    return order.get(str(level).lower(), 2)
+
+
 # ── terminal return filter (the reranker triages command output) ──────────────
 ERROR_HINTS = ("error", "erreur", "denied", "refusé", "refused", "not found",
                "no such", "cannot", "impossible", "failed", "échec", "traceback",

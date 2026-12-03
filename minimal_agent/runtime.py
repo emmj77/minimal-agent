@@ -115,11 +115,12 @@ class Agent:
             # the reranker triages multi-line output before it reaches the model
             filtered, kept, total = rerank.filter_output(text, out_text)
             self.last_terminal = out_text
-            db.log_event(self.session, self.name, "terminal", text + "\n=> " + out_text[:500])
+            lp = int(config.get("limits", "log_preview", 500))
+            db.log_event(self.session, self.name, "terminal", text + "\n=> " + out_text[:lp])
             if self.name == "orchestrator":
                 stats.orch_message(text, "terminal")
             else:
-                stats.worker_step(self.name, "terminal", text[:60])
+                stats.worker_step(self.name, "terminal", text[:int(config.get("limits", "step_preview", 60))])
             # terminal output is the synchronous TOOL RESULT (no self re-wake loop).
             return {"status": "ok", "result": filtered, "exit": res["exit"],
                     "filtered": kept, "total": total}
@@ -166,7 +167,7 @@ def _framed(sender, text):
 
 
 def _tool_result(out):
-    return str(out.get("result", ""))[:4000]
+    return str(out.get("result", ""))[:int(config.get("limits", "result_max", 4000))]
 
 
 def _parse_args(raw):

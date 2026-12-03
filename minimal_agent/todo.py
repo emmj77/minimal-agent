@@ -21,6 +21,10 @@ TITLE_MAX = 60
 _NAME = re.compile(r"todo_worker_(\d+)\.yaml$")
 
 
+def _title_max():
+    return int(config.get("limits", "title_max", TITLE_MAX))
+
+
 def _root():
     return config.abspath(config.get("todo", "dir", "state/workers"), "state/workers")
 
@@ -43,7 +47,7 @@ def create(worker, title, skill=0, number=None, model=None, effort=None):
         while os.path.exists(_path(worker, number)):
             number += 1
     os.makedirs(_wdir(worker), exist_ok=True)
-    data = {"skill": int(skill or 0), "title": str(title)[:TITLE_MAX]}
+    data = {"skill": int(skill or 0), "title": str(title)[:_title_max()]}
     if model:
         data["model"] = model
     if effort:

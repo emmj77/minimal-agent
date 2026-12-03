@@ -65,20 +65,28 @@ def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None
     """One chat completion for a role.
 
     `model`/`effort` override the role defaults (the orchestrator dictates them per worker
-    task). If a dictated model fails (e.g. unknown id -> 404), retry with the role's own
-    model before giving up — a bad model name never crashes the worker."""
-    base = _resolve(role)
+    task). A dictated `model` is resolved to its OWN provider (from the curated list), so
+    a gemini/xiaomi/local model goes to the right endpoint. If it fails, retry with the
+    role's own model before giving up — a bad model id never crashes the worker."""
     attempts = []
-    if model or effort:
-        s = dict(base)
-        if model:
+    if model:
+        curated_spec = _spec_for(model)
+        if curated_spec:
+            if effort:
+                curated_spec["effort"] = effort
+            attempts.append(curated_spec)
+        else:                               # unknown id: try it on the role's provider
+            s = dict(_resolve(role))
             s["model"] = model
+            if effort:
+                s["effort"] = effort
+            attempts.append(s)
+        attempts.append(_resolve(role))     # role's own model as a safety net
+    else:
+        s = _resolve(role)
         if effort:
             s["effort"] = effort
         attempts.append(s)
-        attempts.append(dict(base))          # role's own model as a safety net
-    else:
-        attempts.append(dict(base))
     fb = _fallback(role)
     if fb and fb.get("base_url"):
         attempts.append(fb)
@@ -93,31 +101,17 @@ def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None
     raise first_err
 
 
-_AVAILABLE = None
+def curated():
+    """The curated list of models (from ma_config `models`): [{id, provider, tags}]."""
+    return list(config.section("models") or [])
 
 
-def available(role="orchestrator"):
-    """Model ids the role's provider exposes (cached). Falls back to configured role models."""
-    global _AVAILABLE
-    if _AVAILABLE is not None:
-        return _AVAILABLE
-    spec = _resolve(role)
-    ids = []
-    try:
-        req = urllib.request.Request(spec["base_url"] + "/models",
-                                     headers={"Authorization": "Bearer " + spec["key"]})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            ids = sorted(m["id"] for m in json.load(resp).get("data", []))
-    except Exception:
-        ids = []
-    if not ids:                             # offline: at least the configured ones
-        for r in config.section("roles").values():
-            for k in ("model",):
-                if r.get(k):
-                    ids.append(r[k])
-            if r.get("fallback", {}).get("model"):
-                ids.append(r["fallback"]["model"])
-        ids = sorted(set(ids))
-    _AVAILABLE = ids
-    return ids
+def _spec_for(model_id):
+    """Resolve a provider spec for a curated model id (for direct calls)."""
+    for m in curated():
+        if m.get("id") == model_id:
+            prov = config.section("providers").get(m.get("provider")) or {}
+            return _spec_from(m.get("provider"), model_id,
+                              prov.get("temperature", 0.2), prov.get("timeout", 120))
+    return None
 

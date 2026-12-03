@@ -9,15 +9,17 @@ import socket
 import threading
 import time
 
+from . import config
+
 _lock = threading.Lock()
-MAX_MESSAGES = 200
 STATE = {"orchestrator_calls": 0, "workers_total": 0, "workers_active": 0,
          "workers": {}, "messages": [], "effort": None, "running": False}
 
 
 def _append(role, kind, text):
     STATE["messages"].append({"ts": time.time(), "role": role, "kind": kind, "text": str(text)})
-    del STATE["messages"][:-MAX_MESSAGES]
+    maxm = int(config.get("limits", "max_messages", 200))
+    del STATE["messages"][:-maxm]
 
 
 def orch_call():
@@ -57,7 +59,7 @@ def worker_done(worker_name, report=""):
 def _port_up(port):
     try:
         s = socket.socket()
-        s.settimeout(0.05)
+        s.settimeout(float(config.get("limits", "port_check_timeout", 0.05)))
         up = s.connect_ex(("127.0.0.1", int(port))) == 0
         s.close()
         return up

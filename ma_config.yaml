@@ -30,6 +30,48 @@ roles:
     temperature: 0.2
     timeout: 180
     fallback: { provider: ollama-cloud, model: deepseek-v4.1-flash }
+  local:                                 # kept for direct local calls (LFM3)
+    provider: local
+    model: "LFM3-1.7B-Q4_K_M.gguf"
+    temperature: 0.2
+    timeout: 120
+
+# ── Curated models the orchestrator may assign to workers ──
+# Only VALIDATED, working models. The reranker picks the top-N most relevant (by `tags`)
+# for each task. LFM3 (local) is here for small tasks: no cloud call needed.
+# Provider + model id must exist; `tags` describe the model for the reranker.
+models:
+  - { id: "deepseek-v4.1-flash",         provider: ollama-cloud,     tags: "raisonnement rapide code debug multi-etapes" }
+  - { id: "gemma4:31b",                  provider: ollama-cloud,     tags: "general redaction ecriture texte simple" }
+  - { id: "kimi-k3.1-pro",               provider: ollama-cloud,     tags: "raisonnement complexe planification architecture" }
+  - { id: "glm-5.4",                     provider: ollama-cloud,     tags: "general polyvalent equilibre" }
+  - { id: "mimo-v2.6-flash",             provider: xiaomi-tokenplan, tags: "rapide pas cher taches simples" }
+  - { id: "mimo-v2.6-pro",               provider: xiaomi-tokenplan, tags: "raisonnement" }
+  - { id: "models/gemini-2.5-flash",     provider: gemini,           tags: "rapide multimodal" }
+  - { id: "models/gemini-2.5-pro",       provider: gemini,           tags: "raisonnement long contexte" }
+  - { id: "nvidia/cosmos-reason2-8b",    provider: nvidia,           tags: "raisonnement gratuit" }
+  - { id: "liquid/lfm-3-1.7b:free",      provider: openrouter,       tags: "gratuit rapide petite tache" }
+  - { id: "nvidia/nemotron-3.5-super-vl:free", provider: openrouter, tags: "gratuit rapide" }
+  - { id: "baidu/ernie-5.5-flash-preview:free", provider: openrouter, tags: "gratuit" }
+  - { id: "LFM3-1.7B-Q4_K_M.gguf",       provider: local,            tags: "local gratuit petite tache ecriture simple rapide hors-cloud" }
+
+# Small tasks should prefer a local model (LFM3) to avoid a cloud call.
+local_first_below_effort: "low"          # efforts none/low may use the local model first
+
+# ── Limits & tunables (externalised; nothing hardcoded in the code) ──
+limits:
+  title_max: 60                          # todo title max chars
+  max_messages: 200                      # UI message ring buffer
+  result_max: 4000                       # terminal result bytes shown to a model
+  log_preview: 500                       # bytes of command output kept in log.db
+  step_preview: 60                       # chars of a step in stats
+  answer_preview: 200                    # chars used when ranking next task
+  models_top_n: 5                        # how many models the reranker offers per task
+  pty_read_buffer: 4096                  # bytes per read on the pty
+  pty_poll: 0.2                          # seconds select() waits for command output
+  pty_settle: 0.4                        # seconds to wait for the prompt at spawn
+  port_check_timeout: 0.05               # seconds per local server port probe
+
 
 shell:
   interpreter: "/bin/bash"
@@ -43,7 +85,6 @@ agent:
 
 db:
   log_path: "state/log.db"               # full raw history (never truncated), consultable
-  session_path: "state/session.db"       # session state + sticky notes
 
 todo:
   dir: "state/workers"                   # per-worker dirs: state/workers/<worker>/todo_worker_NN.yaml
@@ -108,13 +149,6 @@ system1:
   rerank_terminal: true                  # triage multi-line terminal output before it reaches the model
   rerank_min_lines: 15                   # only triage outputs longer than this
   rerank_top_k: 10                       # keep this many most-relevant lines (+ all error lines)
-
-# Autonomous watcher: the reranker wakes every N minutes and, if the last answer left the
-# job demonstrably unfinished AND continuing is relevant, relaunches the model.
-autonomy:
-  enabled: false                         # off by default; the watcher decides, never forces blindly
-  every_seconds: 300                     # ~5 min
-  max_relaunches: 5                      # hard cap per run to avoid a runaway loop
 
 # Safety is delegated to the harness, not the model.
 sandbox:

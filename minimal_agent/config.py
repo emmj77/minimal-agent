@@ -46,6 +46,11 @@ def get(section, key, default=None):
     return (_load().get(section) or {}).get(key, default)
 
 
+def top(key, default=None):
+    """Read a top-level scalar config key (not inside a section)."""
+    return _load().get(key, default)
+
+
 def root():
     """Project root (the dir containing ma_config.yaml / the package)."""
     return _ROOT

@@ -26,6 +26,9 @@ class Terminal:
         self.max_output = int(config.get("shell", "max_output", 4000))
         self.quiet = float(config.get("shell", "quiet_exit", 0.6))
         self.timeout = float(config.get("shell", "timeout", 60))
+        self.buf = int(config.get("limits", "pty_read_buffer", 4096))
+        self.poll = float(config.get("limits", "pty_poll", 0.2))
+        self.settle = float(config.get("limits", "pty_settle", 0.4))
         self.master, self.proc = self._spawn()
 
     def _spawn(self):
@@ -44,7 +47,7 @@ class Terminal:
         except OSError:
             pass
         # wait for the interactive prompt to settle
-        self._drain(master, proc, settle=0.4)
+        self._drain(master, proc, settle=self.settle)
         return master, proc
 
     def _drain(self, master, proc, settle=None):
@@ -56,11 +59,11 @@ class Terminal:
         while True:
             if proc.poll() is not None and not select.select([master], [], [], 0)[0]:
                 break
-            r, _, _ = select.select([master], [], [], 0.1)
+            r, _, _ = select.select([master], [], [], self.poll)
             now = time.time()
             if r:
                 try:
-                    data = os.read(master, 4096)
+                    data = os.read(master, self.buf)
                 except OSError:
                     break
                 if not data:
@@ -105,10 +108,10 @@ class Terminal:
         buf = b""
         started = time.time()
         while True:
-            r, _, _ = select.select([self.master], [], [], 0.2)
+            r, _, _ = select.select([self.master], [], [], self.poll)
             if r:
                 try:
-                    data = os.read(self.master, 4096)
+                    data = os.read(self.master, self.buf)
                 except OSError:
                     break
                 if not data:

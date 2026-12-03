@@ -2,7 +2,7 @@
 dynamic parts (skill catalog, RAM/workers/servers, the worker's tasks+skills) are injected
 here at build time — fixed text in config, what moves built at runtime.
 """
-from . import config, model, skills, stats, todo
+from . import config, model, rerank, skills, stats, todo
 from . import runtime
 
 
@@ -17,10 +17,12 @@ def _runtime_block(servers):
         ram, info["disk_free_gb"], sv, stats.snapshot()["workers_active"])
 
 
-def make_orchestrator(cwd=None, session=None, servers=()):
+def make_orchestrator(cwd=None, session=None, servers=(), task=None):
     tpl = config.get("prompts", "orchestrator", "")
     system = tpl.replace("{catalog}", skills.catalog() or "(no skills)")
-    system = system.replace("{models}", ", ".join(model.available()) or "(unknown)")
+    picked = rerank.pick_models(task) if task else model.curated()
+    models_line = ", ".join("%s (%s)" % (m.get("id"), m.get("provider")) for m in picked) or "(none)"
+    system = system.replace("{models}", models_line)
     system = system.replace("{runtime}", _runtime_block(servers))
     return runtime.Agent("orchestrator", system, cwd=cwd, session=session)
 

@@ -19,11 +19,11 @@ BUS = busmod.BUS
 
 
 class Session:
-    def __init__(self, cwd=None, max_pumps=300, effort=None):
+    def __init__(self, cwd=None, max_pumps=300, effort=None, task=None):
         self.cwd = cwd
         self.session_id = "s" + str(int(time.time()))
         self.max_pumps = max_pumps
-        self.orchestrator = roles.make_orchestrator(cwd=cwd, session=self.session_id)
+        self.orchestrator = roles.make_orchestrator(cwd=cwd, session=self.session_id, task=task)
         if effort:
             self.orchestrator.effort = effort
         self.workers = {}

@@ -22,7 +22,7 @@ def main(argv=None):
     level = rerank.effort_of(text)
     print("  [EFFORT] %s" % level)
 
-    s = Session(effort=level)
+    s = Session(effort=level, task=text)
     s.user_says(text)
     lines = s.run_until_idle()
     for ln in lines:

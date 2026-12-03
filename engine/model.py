@@ -156,6 +156,7 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
                 raise RuntimeError("stream HTTP %s" % resp.status)
             full = ""
             reason = ""
+            usage = None           # providers that include usage in the stream fill this
             tool_acc = {}          # index -> {id, type, function:{name, arguments}}
             for raw in resp:
                 line = raw.decode("utf-8", "ignore").strip()
@@ -166,6 +167,8 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
                     break
                 try:
                     j = json.loads(payload)
+                    if j.get("usage"):
+                        usage = j["usage"]
                     delta = j["choices"][0].get("delta") or {}
                 except Exception:
                     continue
@@ -194,6 +197,13 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
                 done["_reasoning"] = reason
             if tool_acc:
                 done["tool_calls"] = [tool_acc[i] for i in sorted(tool_acc)]
+            # tokens: use the provider's usage if streamed, else estimate (~4 chars/token)
+            if usage:
+                _count_tokens(usage)
+            else:
+                pchars = sum(len(str(m.get("content", ""))) for m in messages)
+                from . import ui as _ui
+                _ui.add_tokens(pchars // 4, len(full) // 4)
             yield ("done", done)
             return
         except Exception as err:

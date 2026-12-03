@@ -19,6 +19,10 @@ shell:
 agent:
   max_rounds: 12                         # runaway guard only; a normal turn is 1-4 rounds
 
+db:
+  log_path: "state/log.db"               # full raw history (never truncated), consultable
+  session_path: "state/session.db"       # session state + sticky notes
+
 # Safety is delegated to the harness, not the model.
 sandbox:
   enabled: false                         # flip to true to wrap every command in landrun

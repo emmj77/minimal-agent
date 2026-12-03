@@ -49,6 +49,25 @@ todo:
   dir: "state/todo_worker"               # one file per worker task: todo_worker_01, _02, ...
   notify_done: true                      # push a line to the UI on each step, without waking the orchestrator
 
+# System 1 — reranking (CPU/GPU, no generative call). Two local llama.cpp servers.
+system1:
+  rerank_url: "http://127.0.0.1:34581/v1"   # bge-reranker-v2-m3 (pooling rank)
+  rerank_model: "bge-reranker-v2-m3-Q4_K_M"
+  embed_url: "http://127.0.0.1:39595/v1"    # harrier-oss embeddings
+  embed_model: "harrier-oss-v1-270M-Q8_0"
+  db_path: "state/rerank.db"
+  timeout: 30
+  floor_effort: 0.0                      # min score to trust an effort level, else 'medium'
+  floor_tool: 0.0                        # min score for a tool/skill to be selected
+  floor_wake: 1.0                        # min relevance for the watcher to consider a task covered
+
+# Autonomous watcher: the reranker wakes every N minutes and, if the last answer left the
+# job demonstrably unfinished AND continuing is relevant, relaunches the model.
+autonomy:
+  enabled: false                         # off by default; the watcher decides, never forces blindly
+  every_seconds: 300                     # ~5 min
+  max_relaunches: 5                      # hard cap per run to avoid a runaway loop
+
 # Safety is delegated to the harness, not the model.
 sandbox:
   enabled: false                         # flip to true to wrap every command in landrun

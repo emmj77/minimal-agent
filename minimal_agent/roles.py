@@ -116,6 +116,15 @@ class Orchestrator(agent_mod.Agent):
         db.log_event(self.session, "user", "message", text)
 
     def turn(self):
+        return self._loop()
+
+    def turn_from(self, prompt):
+        """Autonomous continuation: inject an internal prompt (not a human message) and run."""
+        self.messages.append({"role": "user", "content": prompt})
+        db.log_event(self.session, "system", "continuation", prompt)
+        return self._loop()
+
+    def _loop(self):
         trace = []
         for _ in range(agent_mod._max_rounds()):
             msg = agent_mod.model.chat(self.messages, tools=self.tools, role=self.name)

@@ -28,9 +28,12 @@ def _max_rounds():
 class Agent:
     """One participant on the bus, identified by its channel name."""
 
-    def __init__(self, name, system, cwd=None, session=None, role=None):
+    def __init__(self, name, system, cwd=None, session=None, role=None,
+                 model_name=None, effort=None):
         self.name = name
         self.role = role or name       # model role for config lookup (worker_01 -> worker)
+        self.model_name = model_name   # override the role's model (dictated per task)
+        self.effort = effort           # reasoning level (none|low|medium|high)
         self.system = system
         self.cwd = cwd
         self.session = session or ("s" + str(int(time.time())))
@@ -61,7 +64,8 @@ class Agent:
         for _ in range(_max_rounds()):
             if self.name == "orchestrator":
                 stats.orch_call()
-            msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role)
+            msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
+                             model=self.model_name, effort=self.effort)
             calls = msg.get("tool_calls") or []
             self.messages.append({
                 "role": "assistant",

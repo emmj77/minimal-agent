@@ -19,7 +19,7 @@ def send(ch, text):
                                          "arguments": json.dumps({"channel": ch, "text": text})}}]}
 
 
-def fake_chat(messages, tools=None, tool_choice=None, role="orchestrator"):
+def fake_chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None, effort=None):
     last = messages[-1]
     if role == "orchestrator":
         if "from worker_01" in (last.get("content") or ""):

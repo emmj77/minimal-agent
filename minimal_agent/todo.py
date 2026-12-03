@@ -3,6 +3,8 @@
 Template (strict, bounded):
     skill: 3                 # skill id (0 = none)
     title: "short title"     # <= TITLE_MAX chars (truncated on create)
+    model: gemma4:31b        # optional: model the worker uses (else role default)
+    effort: medium           # optional: reasoning level none|low|medium|high
     status: todo             # always 'todo' at creation
 The orchestrator writes these files via the terminal — that IS the delegation. The worker
 reads its folder, does each task, and validates by gio-trashing the file (harness sees it
@@ -31,14 +33,22 @@ def _path(worker, number):
     return os.path.join(_wdir(worker), "todo_worker_%02d.yaml" % int(number))
 
 
-def create(worker, title, skill=0, number=None):
-    """Author a bounded task file for `worker`. Returns its number."""
+def create(worker, title, skill=0, number=None, model=None, effort=None):
+    """Author a bounded task file for `worker`. Returns its number.
+
+    Template: skill / title(<=60) / model / effort / status. `model` and `effort` are
+    optional (omitted -> the worker keeps its role defaults)."""
     if number is None:
         number = 1
         while os.path.exists(_path(worker, number)):
             number += 1
     os.makedirs(_wdir(worker), exist_ok=True)
-    data = {"skill": int(skill or 0), "title": str(title)[:TITLE_MAX], "status": "todo"}
+    data = {"skill": int(skill or 0), "title": str(title)[:TITLE_MAX]}
+    if model:
+        data["model"] = model
+    if effort:
+        data["effort"] = effort
+    data["status"] = "todo"
     with open(_path(worker, number), "w", encoding="utf-8") as fh:
         yaml.safe_dump(data, fh, allow_unicode=True, sort_keys=False)
     return number

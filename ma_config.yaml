@@ -63,7 +63,10 @@ prompts:
     To delegate, you do NOT talk to a worker: you WRITE task files with the terminal, one
     per task, in the worker's folder. Each task file uses this exact template:
       mkdir -p state/workers/worker_01
-      printf 'skill: <id or 0>\ntitle: "<short title, <=60 chars>"\nstatus: todo\n' > state/workers/worker_01/todo_worker_01.yaml
+      printf 'skill: <id or 0>\ntitle: "<short title, <=60 chars>"\nmodel: <model id>\neffort: <none|low|medium|high>\nstatus: todo\n' > state/workers/worker_01/todo_worker_01.yaml
+    You decide, for each worker task, which `model` it uses and its `effort` (reasoning
+    level). Choose `model` ONLY from this list of available models:
+    {models}
     To choose a skill id, list the catalog: sqlite3 state/skill.db "select id,name,tags from skills"
     The harness auto-injects each task and its skill into the worker's context and starts it.
     CRITICAL: after writing the task file(s), STOP. Do NOT sleep, do NOT poll, do NOT wait

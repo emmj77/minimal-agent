@@ -16,7 +16,7 @@ Every raw event is written to log.db, never truncated.
 import time
 
 from . import agent as agent_mod
-from . import db, todo
+from . import db, stats, todo
 
 ORCH_SYSTEM = """You are the orchestrator. You talk to the human. You plan, decide, delegate and
 supervise. You do NOT run technical work yourself: the shell is the worker's job, never
@@ -127,6 +127,7 @@ class Orchestrator(agent_mod.Agent):
     def _loop(self):
         trace = []
         for _ in range(agent_mod._max_rounds()):
+            stats.orch_call()
             msg = agent_mod.model.chat(self.messages, tools=self.tools, role=self.name)
             calls = msg.get("tool_calls") or []
             self.messages.append({
@@ -137,6 +138,7 @@ class Orchestrator(agent_mod.Agent):
             if not calls:
                 text = msg.get("content") or ""
                 db.log_event(self.session, "orchestrator", "answer", text)
+                stats.orch_message(text, "answer")
                 return {"text": text, "trace": trace, "done": True, "ui": self.ui}
             for call in calls:
                 fn = call.get("function", {})
@@ -149,8 +151,11 @@ class Orchestrator(agent_mod.Agent):
                 elif name == "delegate":
                     mission = args.get("mission", "")
                     db.log_event(self.session, "orchestrator", "mission", mission)
-                    worker = Worker(self.cwd, self.session, ui=self.ui)
+                    worker = Worker(self.cwd, self.session, ui=self.ui,
+                                    name=_worker_name())
+                    stats.delegate(worker.name, mission)
                     res = worker.run_mission(mission)
+                    stats.worker_done(worker.name, res["text"] or "")
                     out = {"status": "ok", "result": res["text"] or res.get("raw", "")}
                     trace.append({"tool": "delegate", "mission": mission,
                                   "worker_trace": res["trace"]})

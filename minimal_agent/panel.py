@@ -309,18 +309,20 @@ class Panel(Gtk.Window):
         eff_choices = ["none", "low", "medium", "high"]
 
         def role_row(label, role_key, model_default, effort_default):
-            """One role line: [label] [model combo] [provider combo] [effort combo]."""
+            """One role line: [label] [model (provider) combo] [effort combo].
+            The model combo lists each model WITH its provider: 'id (provider)'."""
             r = self._settings_rows
             self.settings_grid.attach(Gtk.Label(label=label, xalign=0), 0, r, 1, 1)
 
             mcur = ovr.get(role_key + ".model", model_default or (models[0] if models else ""))
-            pcur = ovr.get(role_key + ".provider", model_prov.get(mcur, ""))
-            ecur = ovr.get(role_key + ".effort", effort_default or "medium")
 
             mcombo = Gtk.ComboBoxText()
-            mcombo.set_size_request(150, -1)
+            mcombo.set_size_request(240, -1)
+            labels = []
             for mid in (models or ["(aucun)"]):
-                mcombo.append_text(mid)
+                pv = model_prov.get(mid, "")
+                labels.append("%s (%s)" % (mid, pv) if pv else mid)
+                mcombo.append_text(labels[-1])
             msel = 0
             for i, mid in enumerate(models or ["(aucun)"]):
                 if mid == mcur:
@@ -330,39 +332,25 @@ class Panel(Gtk.Window):
                 mcombo.set_active(msel)
             self.settings_grid.attach(mcombo, 1, r, 1, 1)
 
-            pcombo = Gtk.ComboBoxText()
-            pcombo.set_size_request(120, -1)
-            provs = sorted(set(model_prov.values())) or [pcur or "ollama-cloud"]
-            for pv in provs:
-                pcombo.append_text(pv)
-            psel = 0
-            for i, pv in enumerate(provs):
-                if pv == pcur:
-                    psel = i
-                    break
-            pcombo.set_active(psel)
-            self.settings_grid.attach(pcombo, 2, r, 1, 1)
-
             ecombo = Gtk.ComboBoxText()
             for ev in eff_choices:
                 ecombo.append_text(ev)
+            ecur = ovr.get(role_key + ".effort", effort_default or "medium")
             esel = eff_choices.index(ecur) if ecur in eff_choices else 2
             ecombo.set_active(esel)
-            self.settings_grid.attach(ecombo, 3, r, 1, 1)
+            self.settings_grid.attach(ecombo, 2, r, 1, 1)
 
-            # picking a model auto-fills its provider
-            def on_model(cb, key=role_key, pcombo=pcombo, provs=provs):
-                mid = cb.get_active_text()
-                if mid is None:
+            def on_model(cb, key=role_key):
+                idx = cb.get_active()
+                if idx is None or idx < 0:
                     return
+                mid = (models or ["(aucun)"])[idx]
                 _set_override(key + ".model", mid)
                 pv = model_prov.get(mid)
-                if pv and pv in provs:
-                    pcombo.set_active(provs.index(pv))
-                    _set_override(key + ".provider", pv)
+                if pv:
+                    _set_override(key + ".provider", pv)   # keep provider in sync with the model
 
             mcombo.connect("changed", on_model)
-            pcombo.connect("changed", lambda cb, k=role_key: _set_override(k + ".provider", cb.get_active_text()))
             ecombo.connect("changed", lambda cb, k=role_key: _set_override(k + ".effort", cb.get_active_text()))
             self._settings_rows += 1
 
@@ -370,7 +358,7 @@ class Panel(Gtk.Window):
         role_row("Orchestrateur", "roles.orchestrator",
                  cur_model, "medium")
 
-        sec("Workers (modèle / provider / effort)")
+        sec("Workers (modèle / effort)")
         try:
             worker_def = (config.section("roles").get("worker") or {}).get("model", "")
         except Exception:
@@ -395,7 +383,7 @@ class Panel(Gtk.Window):
         hint.set_markup("<span size='small' color='#8b949e'>Appliqué au prochain tour "
                         "(state/overrides.json)</span>")
         hint.set_margin_top(8)
-        self.settings_grid.attach(hint, 0, self._settings_rows, 4, 1)
+        self.settings_grid.attach(hint, 0, self._settings_rows, 3, 1)
         self._settings_rows += 1
 
     def _on_combo(self, cb, key):

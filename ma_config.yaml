@@ -36,12 +36,12 @@ roles:
     temperature: 0.2
     timeout: 120
   summarizer:                            # one-line rolling summary for the orchestrator
-    provider: ollama-cloud               # 1st: cheap cloud flash (exact, ~40 tok) — LFM3 hallucinates
-    model: mimo-v2.6-flash
+    provider: ollama-cloud               # 1st: small/intermediate cloud (exact, fast)
+    model: inkling-2-small
     temperature: 0.0
     timeout: 60
-    fallback: { provider: ollama-cloud, model: "gemma4:31b" }        # then the balanced one
-    fallback2: { provider: local, model: "LFM3-1.7B-Q4_K_M.gguf" }   # last resort: local, maybe rough
+    fallback: { provider: ollama-cloud, model: "gpt-oss:20b" }        # then the 20B intermediate
+    fallback2: { provider: ollama-cloud, model: "gemma4:31b" }        # then the balanced bigger one
 
 # ── Curated models the orchestrator may assign to workers ──
 # Only VALIDATED, working models. The reranker picks the top-N most relevant (by `tags`)

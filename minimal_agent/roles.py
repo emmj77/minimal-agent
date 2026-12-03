@@ -2,7 +2,7 @@
 dynamic parts (skill catalog, RAM/workers/servers, the worker's tasks+skills) are injected
 here at build time — fixed text in config, what moves built at runtime.
 """
-from . import config, model, rerank, skills, stats, todo
+from . import config, memory, model, rerank, skills, stats, todo
 from . import runtime
 
 
@@ -23,6 +23,7 @@ def make_orchestrator(cwd=None, session=None, servers=(), task=None):
     picked = rerank.pick_models(task) if task else model.curated()
     models_line = ", ".join("%s (%s)" % (m.get("id"), m.get("provider")) for m in picked) or "(none)"
     system = system.replace("{models}", models_line)
+    system = system.replace("{memory}", memory.read() or "(no history yet)")
     system = system.replace("{runtime}", _runtime_block(servers))
     return runtime.Agent("orchestrator", system, cwd=cwd, session=session)
 

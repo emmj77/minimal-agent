@@ -90,6 +90,11 @@ def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None
     fb = _fallback(role)
     if fb and fb.get("base_url"):
         attempts.append(fb)
+    r = config.section("roles").get(role) or {}
+    fb2 = r.get("fallback2")
+    if fb2 and fb2.get("base_url", True):
+        attempts.append(_spec_from(fb2.get("provider"), fb2.get("model"),
+                                    r.get("temperature", 0.2), r.get("timeout", 120)))
 
     first_err = None
     for spec in attempts:

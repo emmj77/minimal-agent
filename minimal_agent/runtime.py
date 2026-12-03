@@ -14,7 +14,7 @@ No timer, no fixed multi-round palace: a hard cap bounds one wake's work.
 """
 import time
 
-from . import config, db, model, rerank, shell, stats
+from . import config, db, memory, model, rerank, shell, stats
 from . import bus as busmod
 from . import tool
 
@@ -42,6 +42,17 @@ class Agent:
         self.sent_to_orchestrator = False
         BUS.register(name)
 
+    def _refresh_memory(self):
+        """Re-substitute the MEMORY section of the system prompt with the current recap."""
+        if not self.messages or self.messages[0].get("role") != "system":
+            return
+        import re
+        content = self.messages[0]["content"]
+        current = memory.read() or "(no history yet)"
+        new = re.sub(r"(MEMORY \(recent one-line recap[^\n]*\n).*?(\n\s*RUNTIME:)",
+                     lambda m: m.group(1) + current + m.group(2), content, count=1, flags=re.S)
+        self.messages[0]["content"] = new
+
     # ── mailbox ──
     def post(self, text, sender="user"):
         """Put an incoming message into this agent's own history + inbox."""
@@ -57,6 +68,9 @@ class Agent:
         if incoming_text is not None:
             self.messages.append({"role": "user", "content": _framed(sender, incoming_text)})
             db.log_event(self.session, self.name, "recv:" + sender, incoming_text)
+            if self.name == "orchestrator":
+                memory.add(incoming_text, who=sender)
+                self._refresh_memory()
 
         trace = []
         self.sent_to_orchestrator = False

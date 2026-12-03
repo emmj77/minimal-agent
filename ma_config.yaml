@@ -35,6 +35,13 @@ roles:
     model: "LFM3-1.7B-Q4_K_M.gguf"
     temperature: 0.2
     timeout: 120
+  summarizer:                            # one-line rolling summary for the orchestrator
+    provider: ollama-cloud               # 1st: cheap cloud flash (exact, ~40 tok) — LFM3 hallucinates
+    model: mimo-v2.6-flash
+    temperature: 0.0
+    timeout: 60
+    fallback: { provider: ollama-cloud, model: "gemma4:31b" }        # then the balanced one
+    fallback2: { provider: local, model: "LFM3-1.7B-Q4_K_M.gguf" }   # last resort: local, maybe rough
 
 # ── Curated models the orchestrator may assign to workers ──
 # Only VALIDATED, working models. The reranker picks the top-N most relevant (by `tags`)
@@ -94,9 +101,13 @@ skills:
   db_path: "state/skill.db"              # id + tags + short body, referenced by id when delegating
 
 tools:
-  source: "/home/moussa/Documents/LA/tools"   # LA tool catalog (id/tool/tags/DESCRIPTION yamls)
+  source: "/home/moussa/Documents/LA/tools"   # initial catalog import; MINIMAL_AGENT's own tools now
   db_path: "state/tool.db"               # imported catalog the worker searches by keyword (sqlite3)
   top_n: 8                               # how many relevant tools the reranker proposes per task
+
+memory:
+  path: "state/memory.md"                # rolling one-line summary injected into the orchestrator
+  max_lines: 50                          # window: add at bottom, drop the oldest at top beyond this
 
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:
@@ -123,6 +134,9 @@ prompts:
 
     SKILL CATALOG:
     {catalog}
+
+    MEMORY (recent one-line recap of what happened — your running context):
+    {memory}
 
     RUNTIME:
     {runtime}

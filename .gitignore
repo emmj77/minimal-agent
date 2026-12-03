@@ -14,3 +14,6 @@ docs_conversation_origine.md
 # Local overrides
 state/overrides.json
 state/inbox.txt
+
+# Graphify code graph artifacts (regenerable)
+graphify-out/

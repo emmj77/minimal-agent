@@ -20,7 +20,7 @@ from . import config
 class Terminal:
     """A single persistent shell. type(command) -> (exit, output)."""
 
-    def __init__(self, cwd=None):
+    def __init__(self, cwd=None, sandbox=None):
         self.interp = config.get("shell", "interpreter", "/bin/bash")
         self.cwd = cwd or config.get("shell", "cwd") or os.getcwd()
         self.max_output = int(config.get("shell", "max_output", 4000))
@@ -29,12 +29,17 @@ class Terminal:
         self.buf = int(config.get("limits", "pty_read_buffer", 4096))
         self.poll = float(config.get("limits", "pty_poll", 0.2))
         self.settle = float(config.get("limits", "pty_settle", 0.4))
+        self.sandbox = sandbox or {}          # landrun rules for this agent, or {} = free
         self.master, self.proc = self._spawn()
 
     def _spawn(self):
+        argv = [self.interp, "--norc", "--noprofile", "-i"]
+        wrapped = self._landrun_argv()
+        if wrapped:
+            argv = wrapped + ["--"] + argv
         master, slave = pty.openpty()
         proc = subprocess.Popen(
-            [self.interp, "--norc", "--noprofile", "-i"],
+            argv,
             stdin=slave, stdout=slave, stderr=slave,
             cwd=self.cwd, close_fds=True, preexec_fn=os.setsid,
             env={**os.environ, "PS1": "", "TERM": "dumb", "PROMPT_COMMAND": "",
@@ -47,8 +52,51 @@ class Terminal:
         except OSError:
             pass
         # wait for the interactive prompt to settle
-        self._drain(master, proc, settle=self.settle)
+        settle = self.settle
+        if self.sandbox.get("active"):
+            settle = max(settle, float(config.get("limits", "pty_settle_sandbox", 1.5)))
+        self._drain(master, proc, settle=settle)
+        # handshake: prove the shell is ready AND echo is off before any real command.
+        # Under the landrun wrapper bash starts slower; without this the first type() races
+        # the startup and reads the echoed printf instead of the output.
+        for _ in range(8):
+            hs = "__MA_HS_%d__" % int(time.time() * 1000)
+            try:
+                os.write(master, b"stty -echo; printf '%s:%s\\n' " + hs.encode() + b" \"$?\"\n")
+            except OSError:
+                break
+            time.sleep(0.15)
+            buf = b""
+            deadline = time.time() + 1.0
+            pat = re.compile(re.escape(hs) + r":\d+")
+            while time.time() < deadline:
+                if select.select([master], [], [], 0.1)[0]:
+                    try:
+                        buf += os.read(master, 4096)
+                    except OSError:
+                        break
+                if pat.search(buf.decode("utf-8", "replace")):
+                    break
+            if pat.search(buf.decode("utf-8", "replace")):
+                break
         return master, proc
+
+    def _landrun_argv(self):
+        """Build the landrun prefix that confines this shell, or None to run free.
+        Rules: read_write (dirs the worker may write), read (extra read dirs), network flag."""
+        if not self.sandbox.get("active"):
+            return None
+        tool = self.sandbox.get("tool", "landrun")
+        argv = [tool, "--rox", "/usr", "--ro", "/etc", "--ro", "/proc", "--ro", "/sys",
+                "--ro", "/dev", "--rw", "/dev/null"]
+        if self.sandbox.get("network"):
+            argv.append("--unrestricted-network")
+        for d in self.sandbox.get("read") or []:
+            argv += ["--ro", d]
+        for d in self.sandbox.get("read_write") or []:
+            argv += ["--rw", d]
+        argv += ["--ldd", "--add-exec"]
+        return argv
 
     def _drain(self, master, proc, settle=None):
         """Read whatever is available until quiet for `settle` seconds."""
@@ -79,7 +127,7 @@ class Terminal:
 
     def type(self, command):
         """Type one command into the living shell. Returns dict(exit, output, truncated)."""
-        refusal = _guard_check(command)
+        refusal = self._guard_check(command)
         if refusal is not None:
             return {"exit": 126, "output": refusal, "truncated": False}
         cmd = _maybe_rewrite(command)
@@ -104,7 +152,10 @@ class Terminal:
         return {"exit": exit_code, "output": text, "truncated": truncated}
 
     def _read_until(self, marker):
-        """Read master fd until the marker line appears or timeout."""
+        """Read master fd until the REAL sentinel result line (marker:<digits>) appears or
+        timeout. Match marker:<digits>, not the bare marker: an echoed copy of the printf
+        command also carries the marker literal and would make us stop too early."""
+        pat = re.compile(re.escape(marker) + r":\d+")
         buf = b""
         started = time.time()
         while True:
@@ -117,7 +168,7 @@ class Terminal:
                 if not data:
                     break
                 buf += data
-                if marker.encode() in buf:
+                if pat.search(buf.decode("utf-8", "replace")):
                     break
             if (time.time() - started) > self.timeout:
                 break
@@ -138,36 +189,48 @@ class Terminal:
             pass
 
 
-# ── module-level default terminal (the one shared by the harness) ─────────────
-_DEFAULT = None
-
-
-def terminal(cwd=None):
-    global _DEFAULT
-    if _DEFAULT is None:
-        _DEFAULT = Terminal(cwd)
-    return _DEFAULT
-
-
-def reset_terminal():
-    global _DEFAULT
-    if _DEFAULT is not None:
-        _DEFAULT.close()
-    _DEFAULT = None
-
-
-# ── guards ────────────────────────────────────────────────────────────────────
-def _guard_check(command):
-    g = config.section("guard")
-    if not g.get("enabled"):
+    def _guard_check(self, command):
+        """Per-terminal guard: forbidden verbs, sleep ban, and the project's mkdir/net bans."""
+        g = config.section("guard")
+        if g.get("enabled"):
+            verb = _forbidden_hit(command, g.get("forbidden") or [])
+            if verb:
+                return "REFUSED by harness guard: '%s' is forbidden." % verb
+            if re.search(r"\bsleep\s+([3-9]\d*|[1-9]\d+)\b", command):
+                return ("REFUSED: never wait with sleep. The harness runs the worker and wakes "
+                        "you when it reports — just end your turn.")
+        if self.sandbox.get("active"):
+            if not self.sandbox.get("create_folder", True):
+                if re.search(r"(^|[;&|]\s*)\s*mkdir\b", command):
+                    return "REFUSED: this project forbids creating folders (create_folder: false)."
+            if not self.sandbox.get("network", False):
+                if re.search(r"(^|[;&|]\s*)\s*(curl|wget|nc|ssh|scp|ftp)\b", command):
+                    return "REFUSED: network is disabled for this project."
         return None
-    verb = _forbidden_hit(command, g.get("forbidden") or [])
-    if verb:
-        return "REFUSED by harness guard: '%s' is forbidden." % verb
-    if re.search(r"\bsleep\s+([3-9]\d*|[1-9]\d+)\b", command):
-        return ("REFUSED: never wait with sleep. The harness runs the worker and wakes you "
-                "when it reports — just end your turn.")
-    return None
+
+
+# ── module-level terminals, one per key (agent name) ─────────────────────────
+_TERMS = {}
+
+
+def terminal(cwd=None, key="_default", sandbox=None):
+    """Return (creating if needed) the PTY for `key`. Distinct keys => distinct shells, so each
+    agent (worker vs orchestrator) keeps its own sandbox rules and its own cwd."""
+    if key not in _TERMS:
+        _TERMS[key] = Terminal(cwd, sandbox=sandbox)
+    return _TERMS[key]
+
+
+def reset_terminal(key=None):
+    """Close one terminal (by key) or all of them."""
+    global _TERMS
+    if key is None:
+        for t in _TERMS.values():
+            t.close()
+        _TERMS = {}
+    elif key in _TERMS:
+        _TERMS[key].close()
+        del _TERMS[key]
 
 
 def _maybe_rewrite(command):
@@ -193,12 +256,24 @@ def _rm_to_trash(command):
 
 
 def _clean(text, cmd, marker):
-    """With echo off, output is exactly what the command printed, then the sentinel line.
-    Keep everything before the sentinel, trim the leading newline we injected."""
-    idx = text.find(marker)
-    if idx != -1:
-        text = text[:idx]
-    return text.strip("\r\n")
+    """Cut at the REAL sentinel result line (marker:<digits>) then drop leading echoed lines.
+    Under the landrun wrapper echo cannot be disabled (bash lacks a controlling tty), so the
+    typed command AND the sentinel printf are echoed back before the real output. We strip
+    leading lines that equal the command or carry the marker literal (the echoed printf)."""
+    m = re.search(re.escape(marker) + r":\d+", text)
+    if m:
+        text = text[:m.start()]
+    text = text.replace("\r", "")
+    # bash -i ignores an empty PS1 and shows its default prompt (bash-5.2$); strip it.
+    text = re.sub(r"bash-[\d.]+\$ ", "", text)
+    lines = text.split("\n")
+    last_echo = -1
+    for i, ln in enumerate(lines):
+        if marker in ln or ln.strip() == cmd.strip():
+            last_echo = i
+    if last_echo >= 0:
+        lines = lines[last_echo + 1:]
+    return "\n".join(lines).strip("\n")
 
 
 def _extract_exit(text, marker):

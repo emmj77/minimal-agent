@@ -55,6 +55,13 @@ def active_slug():
     return _read_state().get("slug")
 
 
+def reload():
+    """Drop the cached state so the next access re-reads state/project.json from disk.
+    Needed by processes (the panel) that don't own the load/unload calls."""
+    global _STATE
+    _STATE = None
+
+
 def active():
     """The active project dict (from agent.db) or None."""
     slug = active_slug()
@@ -105,3 +112,32 @@ def network():
 
 def max_runtime_s():
     return int(rules().get("max_runtime_s", 120))
+
+
+def shell_sandbox(is_worker, agent_name=None):
+    """Build the landrun sandbox dict for an agent's shell. Only workers are confined (they
+    write inside write_zones); the orchestrator runs free so it can write task files.
+    Without an active project, nobody is confined."""
+    p = active()
+    if not p or not is_worker:
+        return {"active": False}
+    r = rules()
+    root = config.root()
+    read = [os.path.expanduser(d) if d.startswith("~") else d
+            for d in (r.get("read_zones") or [])]
+    read.append(root)                       # worker may read the harness (task files, agent.db, skills)
+    rw = write_zones()
+    # the worker must be able to trash its own task file -> allow writing its state dir
+    if agent_name:
+        rw = rw + [os.path.join(root, "state", "workers", str(agent_name))]
+    # landrun aborts if any path does not exist -> keep only existing paths
+    rw = [d for d in rw if os.path.isdir(d)]
+    read = [d for d in read if os.path.isdir(d)]
+    return {
+        "active": True,
+        "tool": config.get("sandbox", "tool", "landrun"),
+        "read_write": rw,
+        "read": read,
+        "create_folder": create_folder(),
+        "network": network(),
+    }

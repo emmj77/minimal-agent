@@ -41,9 +41,33 @@ steps:
 validate: deleting is forbidden; to clear a target use: gio trash TARGET (never destroy).
 """
 
+TOOLS_TPL = """id: "V000"                 # unique catalog id (V### for vision, S### shell, ...)
+tool: my_tool_name         # the kebab/snake name workers call
+date: "2026-01-01"
+tags: [topic, shell, tool] # searchable keywords
+
+RULES:
+  enabled: true
+  timeout: 120             # seconds before the harness kills it
+  writable_workspace: ""   # dir the tool may write in; empty = none
+  approval: none           # none | ask
+  paths: read              # read | read_write
+
+DESCRIPTION: "One line: what the tool does and when a worker should reach for it."
+
+# COMMAND is a shell snippet run by the harness. {{arg}} placeholders are filled from ARGS.
+COMMAND: |
+  # exact commands, one per line; the pitfall to avoid; a self-check before returning
+  echo "{{input}}"
+
+ARGS:
+  - {name: input, type: path}   # type: path | str | int | bool
+"""
+
 agentdb.template_put("project", PROJECT_TPL)
 agentdb.template_put("skill", SKILL_TPL)
 agentdb.template_put("todo", TODO_TPL)
+agentdb.template_put("tools", TOOLS_TPL)
 
 for t in agentdb.templates_all():
     print("==", t["kind"], "==", len(t["body"]), "chars")

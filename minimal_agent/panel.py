@@ -19,6 +19,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib  # noqa: E402
 
 from . import config  # noqa: E402
+from . import project  # noqa: E402
 
 POLL_MS = 1500
 
@@ -206,6 +207,10 @@ class Panel(Gtk.Window):
 
         self.orch_label = Gtk.Label(xalign=0)
         outer.pack_start(self.orch_label, False, False, 0)
+
+        # project loaded line, directly under the orchestrator model
+        self.project_label = Gtk.Label(xalign=0)
+        outer.pack_start(self.project_label, False, False, 0)
 
         # ── fixed server strip (always visible, no tab) ──
         self.servers_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
@@ -502,6 +507,15 @@ class Panel(Gtk.Window):
         prov = " (%s)" % o["provider"] if o.get("provider") else ""
         self.orch_label.set_markup("<span color='#9aa4b2'>orchestrateur: %s%s</span>"
                                    % (o.get("model", "—"), prov))
+
+        # project loaded line (the active project carries the rules applied to workers)
+        project.reload()
+        p = project.active()
+        if p:
+            self.project_label.set_markup("<span color='#c9a227'>project loaded: %s</span>"
+                                          % _esc(p.get("name") or p.get("slug")))
+        else:
+            self.project_label.set_markup("<span color='#8b949e'>no loaded project</span>")
 
         srv_sig = json.dumps(d.get("servers") or [])
         if srv_sig != self._srv_sig:

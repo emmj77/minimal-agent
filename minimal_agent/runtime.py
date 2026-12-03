@@ -14,7 +14,7 @@ No timer, no fixed multi-round palace: a hard cap bounds one wake's work.
 """
 import time
 
-from . import config, db, memory, model, rerank, shell, stats, ui
+from . import config, db, memory, model, project, rerank, shell, stats, ui
 from . import bus as busmod
 from . import tool
 
@@ -156,7 +156,9 @@ class Agent:
             return {"status": "fault", "result": "missing channel"}
 
         if channel == busmod.TERMINAL:
-            term = shell.terminal(self.cwd)
+            is_worker = (self.role == "worker" or str(self.name).startswith("worker"))
+            term = shell.terminal(self.cwd, key=self.name,
+                                  sandbox=project.shell_sandbox(is_worker, self.name))
             res = term.type(text)
             out_text = res["output"]
             # keep the agent oriented: append the shell's cwd after every command

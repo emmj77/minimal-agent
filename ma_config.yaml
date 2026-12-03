@@ -144,10 +144,10 @@ voice:
   tts_port: 8092
   tts_voice: "vits-piper-fr_FR-upmc-medium"
   tts_sid: 0
-  speed: 1.25                 # atempo, pitch préservé (Phonon lit un peu lent sinon)
+  speed: 1.2                  # atempo, pitch préservé (Phonon lit un peu lent sinon)
   threads: 8
   tts_engine: "phonon"        # "phonon" | "piper" (piper = repli via sherpa 8092)
-  phonon_dir: "/tmp/phonon_onnx"   # TODO: déplacer en dur (voir question stockage)
+  phonon_dir: "~/LLM_GGUF/phonon-40m-fr-onnx"   # modèle Phonon 40M FR (ONNX, CPU)
   phonon_model: "onnx"        # "onnx" (fp32) | "onnx_int8"
   asr_host: "127.0.0.1"
   asr_port: 8084

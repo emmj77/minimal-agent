@@ -96,6 +96,7 @@ agent:
 
 db:
   log_path: "state/log.db"               # full raw history (never truncated), consultable
+  agent_path: "state/agent.db"           # single store: skills + projects + templates
 
 todo:
   dir: "state/workers"                   # per-worker dirs: state/workers/<worker>/todo_worker_NN.yaml

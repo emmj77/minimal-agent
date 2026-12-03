@@ -435,14 +435,10 @@ class Panel(Gtk.Window):
 
     # ── skills tab ──
     def _read_skills(self):
-        """All skills from skill.db -> [(id, name, tags, body)]."""
-        import sqlite3
-        p = config.abspath(config.get("skills", "db_path", "state/skill.db"), "state/skill.db")
+        """All skills from agent.db -> [(id, title, tags, body)]."""
         try:
-            c = sqlite3.connect(p)
-            rows = c.execute("SELECT id, name, tags, body FROM skills ORDER BY id").fetchall()
-            c.close()
-            return rows
+            from . import agentdb
+            return [(s["id"], s["title"], s["tags"], s["body"]) for s in agentdb.skills_all()]
         except Exception:
             return []
 

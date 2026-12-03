@@ -189,6 +189,7 @@ class Panel(Gtk.Window):
         self.set_keep_above(bool(config.get("ui", "keep_above", False)))
         self._last_sig = ""
         self._srv_sig = ""
+        self._last_stream = ""
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         outer.set_border_width(10)
@@ -527,8 +528,19 @@ class Panel(Gtk.Window):
             self.progress.set_text("")
 
     def _tick_progress(self):
-        if self._pulsing:
+        d = _read_ui()
+        thinking = bool(d.get("thinking"))
+        streaming = (d.get("streaming") or "")
+        if thinking or streaming:
+            self._pulsing = True
             self.progress.pulse()
+            if streaming and streaming != self._last_stream:
+                self._last_stream = streaming
+                self._render_chat(d)
+        elif self._pulsing:
+            self._pulsing = False
+            self.progress.set_fraction(0.0)
+            self.progress.set_text("")
         return True
 
     def _render_servers(self, servers):
@@ -560,14 +572,12 @@ class Panel(Gtk.Window):
             items.append((m.get("ts", 0), "msg", m))
         items.sort(key=lambda x: x[0])
         items = items[-200:]
-        reasoning = (d.get("reasoning") or "").strip()
 
         for idx, (ts, kind, data) in enumerate(items):
             if kind == "tool":
                 self._add_tool_bubble(data)
             else:
-                is_last = (idx == len(items) - 1)
-                self._add_msg_bubble(data, reasoning if is_last else "")
+                self._add_msg_bubble(data, data.get("reasoning") or "")
 
         # live streaming bubble for the orchestrator reply being written right now
         streaming = (d.get("streaming") or "").strip()

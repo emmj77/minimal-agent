@@ -65,12 +65,22 @@ def _load_secrets():
 
 
 def get(section, key, default=None):
-    """Read config[section][key], with a live override and a default."""
+    """Read config[section][key], with a live override and a default. Supports dotted keys
+    that descend nested maps (e.g. key 'orchestrator.effort' -> config[section]['orchestrator']['effort'])."""
     ovr = _overrides()
     k = "%s.%s" % (section, key)
     if k in ovr:
         return ovr[k]
-    return (_load().get(section) or {}).get(key, default)
+    sec = _load().get(section) or {}
+    if key in sec:                       # literal key wins
+        return sec[key]
+    node = sec                           # else walk the dotted path
+    for part in str(key).split("."):
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        else:
+            return default
+    return node
 
 
 def top(key, default=None):

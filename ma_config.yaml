@@ -21,6 +21,7 @@ roles:
   orchestrator:
     provider: ollama-cloud
     model: deepseek-v4.1-flash
+    effort: medium
     temperature: 0.2
     timeout: 180
     fallback: { provider: xiaomi-tokenplan, model: mimo-v2.6-flash }

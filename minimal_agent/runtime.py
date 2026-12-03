@@ -40,6 +40,7 @@ class Agent:
         self.messages = [{"role": "system", "content": system}]
         self.last_terminal = ""          # last terminal output (for the report net)
         self.sent_to_orchestrator = False
+        self._last_reasoning = ""        # chain-of-thought of the current turn (for bubbles)
         BUS.register(name)
 
     def _refresh_memory(self):
@@ -57,10 +58,13 @@ class Agent:
         """Get the assistant message. The orchestrator streams its text live to the panel
         (ui.set_streaming), then we clear it once the full message is in hand. Workers use
         the plain blocking call (their internals are private). Falls back to chat() if the
-        stream fails on every provider."""
+        stream fails on every provider. The turn's reasoning is stashed on self._last_reasoning
+        so the send_message tool path can attach it to the user bubble."""
         if self.name != "orchestrator":
-            return model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
-                              model=self.model_name, effort=self.effort)
+            msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
+                             model=self.model_name, effort=self.effort)
+            self._last_reasoning = msg.get("_reasoning") or ""
+            return msg
         acc = ""
         try:
             for kind, val in model.chat_stream(self.messages, tools=[tool.SCHEMA],
@@ -71,13 +75,16 @@ class Agent:
                     ui.set_streaming(acc)
                 elif kind == "done":
                     ui.set_streaming("")            # clear the live buffer; final is persisted
+                    self._last_reasoning = val.get("_reasoning") or ""
                     return val
             ui.set_streaming("")
         except Exception:
             ui.set_streaming("")
             # stream failed everywhere -> ordinary call
-        return model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
-                          model=self.model_name, effort=self.effort)
+        msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
+                         model=self.model_name, effort=self.effort)
+        self._last_reasoning = msg.get("_reasoning") or ""
+        return msg
 
     # ── one wake ──
     def wake(self, incoming_text=None, sender="user"):
@@ -117,7 +124,8 @@ class Agent:
                     # the "user" channel, the final text is the model restating it -> skip.
                     if final.strip() and not self._user_msg_sent_this_wake:
                         BUS.send(busmod.USER, self.name, final)
-                        ui.add_message(self.name, final, kind="to_user", for_user=True)
+                        ui.add_message(self.name, final, kind="to_user", for_user=True,
+                                       reasoning=msg.get("_reasoning") or "")
                 else:
                     self._report(final, "final text")
                 return {"text": final, "trace": trace, "done": True}
@@ -168,7 +176,8 @@ class Agent:
         if channel == busmod.USER:
             BUS.send(busmod.USER, self.name, text)
             if self.name == "orchestrator":
-                ui.add_message(self.name, text, kind="to_user", for_user=True)
+                ui.add_message(self.name, text, kind="to_user", for_user=True,
+                               reasoning=getattr(self, "_last_reasoning", ""))
                 self._user_msg_sent_this_wake = True
             return {"status": "ok", "result": "sent to user"}
 

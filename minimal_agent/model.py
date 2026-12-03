@@ -155,6 +155,7 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
             if resp.status != 200:
                 raise RuntimeError("stream HTTP %s" % resp.status)
             full = ""
+            reason = ""
             tool_acc = {}          # index -> {id, type, function:{name, arguments}}
             for raw in resp:
                 line = raw.decode("utf-8", "ignore").strip()
@@ -168,6 +169,10 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
                     delta = j["choices"][0].get("delta") or {}
                 except Exception:
                     continue
+                # some providers stream the chain-of-thought as reasoning/_content
+                rc = delta.get("reasoning") or delta.get("reasoning_content")
+                if rc:
+                    reason += rc
                 chunk = delta.get("content")
                 if chunk:
                     full += chunk
@@ -185,6 +190,8 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
                         slot["function"]["arguments"] += fn["arguments"]
             conn.close()
             done = {"role": "assistant", "content": full}
+            if reason:
+                done["_reasoning"] = reason
             if tool_acc:
                 done["tool_calls"] = [tool_acc[i] for i in sorted(tool_acc)]
             yield ("done", done)

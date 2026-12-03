@@ -127,10 +127,13 @@ def _max(kind):
     return int(config.get("limits", "ui_max_%s" % kind, 200))
 
 
-def add_message(agent, text, kind="msg", for_user=False):
-    """Append a message to the UI feed. for_user=True -> it's addressed to the human."""
+def add_message(agent, text, kind="msg", for_user=False, reasoning=""):
+    """Append a message to the UI feed. for_user=True -> it's addressed to the human.
+    `reasoning` is stored ON the message so it stays attached to its turn (never floats)."""
     d = _load()
     entry = {"ts": time.time(), "agent": agent, "kind": kind, "text": str(text)}
+    if reasoning:
+        entry["reasoning"] = str(reasoning)
     d["messages"].append(entry)
     d["messages"] = d["messages"][-_max("messages"):]
     if for_user:

@@ -27,9 +27,11 @@ def _run_turn(text=None, effort=None):
     s = Session(effort=level, task=text or "advance")
     if text:
         s.user_says(text)
+    ui.set_thinking(True)          # applet shows animated "…" while the model works
     try:
         s.run_until_idle()
     finally:
+        ui.set_thinking(False)
         s.close()
 
 

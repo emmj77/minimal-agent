@@ -60,13 +60,16 @@ class Agent:
         if incoming_text is not None:
             self.messages.append({"role": "user", "content": _framed(sender, incoming_text)})
             db.log_event(self.session, self.name, "recv:" + sender, incoming_text)
-            ui.add_message(self.name, _framed(sender, incoming_text), kind="recv", for_user=False)
+            # NOTE: a "recv" is an inbound message (the human/worker side). It is logged and
+            # fed to the model, but NOT shown as a chat bubble — the human side is already
+            # persisted as from_user, and showing recv duplicated it as "orchestrator said X".
             if self.name == "orchestrator":
                 memory.add(incoming_text, who=sender)
                 self._refresh_memory()
 
         trace = []
         self.sent_to_orchestrator = False
+        self._user_msg_sent_this_wake = False   # dedup: user got a bubble this wake
         sent_this_wake = set()               # dedup (channel, text) within one wake
         for _ in range(_max_rounds()):
             if self.name == "orchestrator":
@@ -83,7 +86,9 @@ class Agent:
                 final = msg.get("content") or ""
                 db.log_event(self.session, self.name, "say", final)
                 if self.name == "orchestrator":
-                    if final.strip():
+                    # avoid a duplicate bubble: if this wake already pushed a user message via
+                    # the "user" channel, the final text is the model restating it -> skip.
+                    if final.strip() and not self._user_msg_sent_this_wake:
                         BUS.send(busmod.USER, self.name, final)
                         ui.add_message(self.name, final, kind="to_user", for_user=True)
                 else:
@@ -137,6 +142,7 @@ class Agent:
             BUS.send(busmod.USER, self.name, text)
             if self.name == "orchestrator":
                 ui.add_message(self.name, text, kind="to_user", for_user=True)
+                self._user_msg_sent_this_wake = True
             return {"status": "ok", "result": "sent to user"}
 
         if channel == "orchestrator":

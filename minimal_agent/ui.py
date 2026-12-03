@@ -29,7 +29,7 @@ def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
             "workers": [], "servers": [], "models": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
-            "pending_for_user": 0}
+            "pending_for_user": 0, "thinking": False}
 
 
 def _load():
@@ -90,6 +90,13 @@ def set_models(ids):
 def set_orchestrator(model, provider):
     d = _load()
     d["orchestrator"] = {"model": model, "provider": provider}
+    _save(d)
+
+
+def set_thinking(flag):
+    """Toggle the 'model is thinking/writing' indicator the applet shows as animated …"""
+    d = _load()
+    d["thinking"] = bool(flag)
     _save(d)
 
 

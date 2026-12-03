@@ -512,16 +512,21 @@ class Panel(Gtk.Window):
 
         self._render_blocks(bubble, data.get("text", ""))
 
-        if reasoning:
-            r = Gtk.Label(xalign=0)
-            r.set_line_wrap(True)
-            r.set_selectable(True)
-            r.set_markup("<span size='small' color='#8b949e' style='italic'>%s</span>"
-                         % _esc(reasoning))
-            bubble.pack_start(r, False, False, 0)
-
         outer_row.pack_start(bubble, False, False, 0)
         self.chat_box.pack_start(outer_row, False, False, 0)
+
+        # reasoning: a plain italic-gray block SEPARATE from the bubble, shown after the
+        # answer (the bubble holds only the reply). Full width, centered, no bubble.
+        if reasoning:
+            r = Gtk.Label(xalign=0.5)
+            r.set_line_wrap(True)
+            r.set_selectable(True)
+            r.set_justify(Gtk.Justification.CENTER)
+            r.set_margin_top(2)
+            r.set_markup("<span size='small' color='#8b949e' style='italic'>%s</span>"
+                         % _esc(reasoning))
+            self.chat_box.pack_start(r, False, False, 0)
+
         self.chat_box.show_all()
 
     def _render_blocks(self, bubble, text):

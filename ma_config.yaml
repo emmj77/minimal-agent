@@ -144,12 +144,28 @@ voice:
   tts_port: 8092
   tts_voice: "vits-piper-fr_FR-upmc-medium"
   tts_sid: 0
-  speed: 1.15
+  speed: 1.25                 # atempo, pitch préservé (Phonon lit un peu lent sinon)
   threads: 8
+  tts_engine: "phonon"        # "phonon" | "piper" (piper = repli via sherpa 8092)
+  phonon_dir: "/tmp/phonon_onnx"   # TODO: déplacer en dur (voir question stockage)
+  phonon_model: "onnx"        # "onnx" (fp32) | "onnx_int8"
   asr_host: "127.0.0.1"
   asr_port: 8084
   speak_every_turn: true
   keep: 50
+  # Prononciation : termes écrits à l'oral autrement qu'ils ne s'écrivent.
+  # Valeur = ce que le TTS doit prononcer. "M-A" épelle les deux lettres.
+  pronounce:
+    "Ma Agent": "M-A"
+    "MA Agent": "M-A"
+    "Ma agent": "M-A"
+
+# ── Chat session rotation (purge the visible thread, start a new numbered session) ──
+chat:
+  enabled: true
+  rotate_tokens: 200000        # nouvelle session au-delà de ~200k tokens cumulés
+  rotate_chars: 800000         # ...ou au-delà de 800k caractères affichés
+  archive: "state/chat_sessions.jsonl"   # sessions fermées, une ligne JSON chacune
 
 # ── Vision (OCR / image understanding) — the "eyes" the worker can call. ──
 vision:

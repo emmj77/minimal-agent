@@ -136,6 +136,7 @@ def _state():
                   "session": tokens.get("total", 0), "turn": 0},
         "agents": agents,
         "main": "orchestrator",
+        "chat": d.get("chat") or {"no": 1},
         "thinking": {"text": thinking_text},
         "timeline": _timeline(d, msgs),
         "skills": skills,

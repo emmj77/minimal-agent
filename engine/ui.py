@@ -29,6 +29,7 @@ def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
             "workers": [], "servers": [], "models": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
+            "chat": {"no": 1, "since": 0, "chars": 0, "tokens": 0},
             "pending_for_user": 0, "thinking": False, "reasoning": "", "streaming": ""}
 
 
@@ -56,12 +57,52 @@ def _save(d):
 
 
 # ── tokens ──
+def _chat_meta(d):
+    """Session counter for the visible chat: number, start time, and usage since start."""
+    c = d.get("chat")
+    if not isinstance(c, dict) or "no" not in c:
+        c = {"no": 1, "since": time.time(), "chars": 0, "tokens": 0}
+        d["chat"] = c
+    return c
+
+
+def _rotate_if_needed(d):
+    """Start a new numbered chat session once the current one crosses the token or char
+    budget. The old thread is archived to one flat jsonl (no folder), the visible thread
+    is cleared, and the session number goes up. Returns d (mutated in place)."""
+    if not bool(config.get("chat", "enabled", True)):
+        return d
+    lim_tok = int(config.get("chat", "rotate_tokens", 200000))
+    lim_chr = int(config.get("chat", "rotate_chars", 800000))
+    c = _chat_meta(d)
+    if c["tokens"] < lim_tok and c["chars"] < lim_chr:
+        return d
+    # archive the closed session on one line of a flat jsonl
+    try:
+        arch = config.abspath(config.get("chat", "archive", "state/chat_sessions.jsonl"),
+                              "state/chat_sessions.jsonl")
+        os.makedirs(os.path.dirname(arch), exist_ok=True)
+        with open(arch, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"no": c["no"], "since": c["since"], "closed": time.time(),
+                                 "tokens": c["tokens"], "chars": c["chars"],
+                                 "messages": d.get("messages", [])}, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    d["messages"] = []
+    d["pending_for_user"] = 0
+    d["chat"] = {"no": int(c["no"]) + 1, "since": time.time(), "chars": 0, "tokens": 0}
+    return d
+
+
 def add_tokens(prompt=0, completion=0):
     d = _load()
     t = d["tokens"]
     t["prompt"] += int(prompt or 0)
     t["completion"] += int(completion or 0)
     t["total"] = t["prompt"] + t["completion"]
+    c = _chat_meta(d)
+    c["tokens"] += int(prompt or 0) + int(completion or 0)
+    _rotate_if_needed(d)
     _save(d)
 
 
@@ -136,6 +177,9 @@ def add_message(agent, text, kind="msg", for_user=False, reasoning=""):
         entry["reasoning"] = str(reasoning)
     d["messages"].append(entry)
     d["messages"] = d["messages"][-_max("messages"):]
+    c = _chat_meta(d)
+    c["chars"] += len(entry["text"]) + len(str(agent))
+    _rotate_if_needed(d)
     if for_user:
         d["pending_for_user"] = int(d.get("pending_for_user", 0)) + 1
     _save(d)

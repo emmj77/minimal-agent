@@ -28,6 +28,7 @@ def _inbox_path():
 def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
             "workers": [], "servers": [], "messages": [], "tool_calls": [],
+            "orchestrator": {"model": "", "provider": ""},
             "pending_for_user": 0}
 
 
@@ -74,6 +75,12 @@ def set_workers(names):
 def set_servers(servers):
     d = _load()
     d["servers"] = list(servers)
+    _save(d)
+
+
+def set_orchestrator(model, provider):
+    d = _load()
+    d["orchestrator"] = {"model": model, "provider": provider}
     _save(d)
 
 

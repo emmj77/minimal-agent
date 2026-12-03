@@ -14,6 +14,7 @@ import time
 
 from . import bus as busmod
 from . import roles, shell, todo, ui
+from . import config
 
 BUS = busmod.BUS
 
@@ -26,6 +27,7 @@ class Session:
         self.orchestrator = roles.make_orchestrator(cwd=cwd, session=self.session_id, task=task)
         if effort:
             self.orchestrator.effort = effort
+        self._publish_orchestrator()
         self.workers = {}
         self.user_lines = []
         self._drain_user()
@@ -59,6 +61,13 @@ class Session:
 
     def _sync_ui_workers(self):
         ui.set_workers(list(self.workers))
+
+    def _publish_orchestrator(self):
+        """Expose the active orchestrator model+provider to the applet."""
+        import minimal_agent.model as model_mod
+        spec = model_mod._resolve("orchestrator")
+        ui.set_orchestrator(spec.get("model", ""), 
+                            (config.section("roles").get("orchestrator", {}) or {}).get("provider", ""))
 
     def _pump_once(self):
         """Deliver one pending message to each agent that has one. True if any delivered."""

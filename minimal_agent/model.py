@@ -70,13 +70,8 @@ def _post(spec, messages, tools, tool_choice):
     return msg, payload.get("usage") or {}
 
 
-def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None, effort=None):
-    """One chat completion for a role.
-
-    `model`/`effort` override the role defaults (the orchestrator dictates them per worker
-    task). A dictated `model` is resolved to its OWN provider (from the curated list), so
-    a gemini/xiaomi/local model goes to the right endpoint. If it fails, retry with the
-    role's own model before giving up — a bad model id never crashes the worker."""
+def _attempts(role, model, effort):
+    """Ordered list of provider specs to try for a role, with safe fallbacks."""
     attempts = []
     if model:
         curated_spec = _spec_for(model)
@@ -104,9 +99,18 @@ def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None
     if fb2 and fb2.get("base_url", True):
         attempts.append(_spec_from(fb2.get("provider"), fb2.get("model"),
                                     r.get("temperature", 0.2), r.get("timeout", 120)))
+    return attempts
 
+
+def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None, effort=None):
+    """One chat completion for a role.
+
+    `model`/`effort` override the role defaults (the orchestrator dictates them per worker
+    task). A dictated `model` is resolved to its OWN provider (from the curated list), so
+    a gemini/xiaomi/local model goes to the right endpoint. If it fails, retry with the
+    role's own model before giving up — a bad model id never crashes the worker."""
     first_err = None
-    for spec in attempts:
+    for spec in _attempts(role, model, effort):
         try:
             msg, usage = _post(spec, messages, tools, tool_choice)
             _count_tokens(usage)
@@ -114,6 +118,82 @@ def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None
         except Exception as err:
             if first_err is None:
                 first_err = err
+    raise first_err
+
+
+def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
+                model=None, effort=None):
+    """Stream a chat completion token-by-token. Yields ('text', chunk) for each content
+    delta, then ('reasoning', chunk) is NOT yielded live (kept simple) — instead ends with
+    ('done', full_message_dict). Falls back to a normal call if the stream errors.
+
+    Uses http.client so we read the SSE body incrementally (urllib buffers whole bodies)."""
+    import http.client
+    from urllib.parse import urlparse
+    first_err = None
+    for spec in _attempts(role, model, effort):
+        try:
+            url = spec["base_url"] + "/chat/completions"
+            u = urlparse(url)
+            body = {"model": spec["model"], "messages": messages,
+                    "temperature": spec["temperature"], "stream": True}
+            if spec.get("effort") in EFFORTS:
+                body["reasoning_effort"] = spec["effort"]
+            if tools:
+                body["tools"] = tools
+                body["tool_choice"] = tool_choice or "auto"
+            data = json.dumps(body).encode()
+            headers = {"Content-Type": "application/json"}
+            if spec["key"]:
+                headers["Authorization"] = "Bearer " + spec["key"]
+            conn_cls = (http.client.HTTPSConnection if u.scheme == "https"
+                        else http.client.HTTPConnection)
+            path = u.path + ("?" + u.query if u.query else "")
+            conn = conn_cls(u.netloc, timeout=spec["timeout"])
+            conn.request("POST", path, body=data, headers=headers)
+            resp = conn.getresponse()
+            if resp.status != 200:
+                raise RuntimeError("stream HTTP %s" % resp.status)
+            full = ""
+            tool_acc = {}          # index -> {id, type, function:{name, arguments}}
+            for raw in resp:
+                line = raw.decode("utf-8", "ignore").strip()
+                if not line or not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    break
+                try:
+                    j = json.loads(payload)
+                    delta = j["choices"][0].get("delta") or {}
+                except Exception:
+                    continue
+                chunk = delta.get("content")
+                if chunk:
+                    full += chunk
+                    yield ("text", chunk)
+                for tc in (delta.get("tool_calls") or []):
+                    idx = tc.get("index", 0)
+                    slot = tool_acc.setdefault(idx, {"id": "", "type": "function",
+                                                     "function": {"name": "", "arguments": ""}})
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    fn = tc.get("function") or {}
+                    if fn.get("name"):
+                        slot["function"]["name"] += fn["name"]
+                    if fn.get("arguments"):
+                        slot["function"]["arguments"] += fn["arguments"]
+            conn.close()
+            done = {"role": "assistant", "content": full}
+            if tool_acc:
+                done["tool_calls"] = [tool_acc[i] for i in sorted(tool_acc)]
+            yield ("done", done)
+            return
+        except Exception as err:
+            if first_err is None:
+                first_err = err
+            continue
+    # every provider failed to stream -> raise so caller can fall back to chat()
     raise first_err
 
 

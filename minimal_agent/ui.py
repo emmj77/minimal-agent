@@ -29,7 +29,7 @@ def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
             "workers": [], "servers": [], "models": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
-            "pending_for_user": 0, "thinking": False, "reasoning": ""}
+            "pending_for_user": 0, "thinking": False, "reasoning": "", "streaming": ""}
 
 
 def _load():
@@ -111,6 +111,14 @@ def set_reasoning(text):
     """Store the last chain-of-thought so the panel can show it in plain text under the reply."""
     d = _load()
     d["reasoning"] = str(text or "")
+    _save(d)
+
+
+def set_streaming(text):
+    """Live buffer of the orchestrator's reply while it streams token-by-token (panel shows it
+    growing). Empty string clears it once the final message is persisted."""
+    d = _load()
+    d["streaming"] = str(text or "")
     _save(d)
 
 

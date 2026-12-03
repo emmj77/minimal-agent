@@ -489,7 +489,9 @@ class Panel(Gtk.Window):
         tc = d.get("tool_calls") or []
         lm = ms[-1]["ts"] if ms else 0
         lt = tc[-1]["ts"] if tc else 0
-        return "%d:%s:%d:%s:%s" % (len(ms), lm, len(tc), lt, bool(d.get("reasoning")))
+        st = d.get("streaming") or ""
+        return "%d:%s:%d:%s:%s:%d" % (len(ms), lm, len(tc), lt,
+                                      bool(d.get("reasoning")), len(st))
 
     def _refresh(self):
         d = _read_ui()
@@ -566,7 +568,31 @@ class Panel(Gtk.Window):
             else:
                 is_last = (idx == len(items) - 1)
                 self._add_msg_bubble(data, reasoning if is_last else "")
+
+        # live streaming bubble for the orchestrator reply being written right now
+        streaming = (d.get("streaming") or "").strip()
+        if streaming:
+            self._add_streaming_bubble(streaming)
         GLib.idle_add(self._scroll_bottom)
+
+    def _add_streaming_bubble(self, text):
+        outer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        outer_row.set_halign(Gtk.Align.START)
+        bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        bubble.get_style_context().add_class("bubble-orch")
+        bubble.set_size_request(120, -1)
+        head = Gtk.Label(xalign=0)
+        head.set_markup("<span size='small' weight='bold'>orchestrateur</span>")
+        bubble.pack_start(head, False, False, 0)
+        body = Gtk.Label(xalign=0)
+        body.set_line_wrap(True)
+        body.set_selectable(True)
+        body.set_use_markup(True)
+        body.set_markup(_md_to_markup(text))
+        bubble.pack_start(body, False, False, 0)
+        outer_row.pack_start(bubble, False, False, 0)
+        self.chat_box.pack_start(outer_row, False, False, 0)
+        self.chat_box.show_all()
 
     def _add_tool_bubble(self, data):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)

@@ -53,6 +53,32 @@ class Agent:
                      lambda m: m.group(1) + current + m.group(2), content, count=1, flags=re.S)
         self.messages[0]["content"] = new
 
+    def _model_call(self):
+        """Get the assistant message. The orchestrator streams its text live to the panel
+        (ui.set_streaming), then we clear it once the full message is in hand. Workers use
+        the plain blocking call (their internals are private). Falls back to chat() if the
+        stream fails on every provider."""
+        if self.name != "orchestrator":
+            return model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
+                              model=self.model_name, effort=self.effort)
+        acc = ""
+        try:
+            for kind, val in model.chat_stream(self.messages, tools=[tool.SCHEMA],
+                                               role=self.role, model=self.model_name,
+                                               effort=self.effort):
+                if kind == "text":
+                    acc += val
+                    ui.set_streaming(acc)
+                elif kind == "done":
+                    ui.set_streaming("")            # clear the live buffer; final is persisted
+                    return val
+            ui.set_streaming("")
+        except Exception:
+            ui.set_streaming("")
+            # stream failed everywhere -> ordinary call
+        return model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
+                          model=self.model_name, effort=self.effort)
+
     # ── one wake ──
     def wake(self, incoming_text=None, sender="user"):
         """Run one wake: think and act until the model stops calling tools.
@@ -74,8 +100,7 @@ class Agent:
         for _ in range(_max_rounds()):
             if self.name == "orchestrator":
                 stats.orch_call()
-            msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
-                             model=self.model_name, effort=self.effort)
+            msg = self._model_call()
             if msg.get("_reasoning"):
                 ui.set_reasoning(msg["_reasoning"])   # show chain-of-thought in the panel
             calls = msg.get("tool_calls") or []

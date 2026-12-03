@@ -1,36 +1,33 @@
-"""The single tool the agent has: run a shell command.
+"""The single tool: send a message to a channel.
 
-There is no separate 'press Enter' tool. Everything the agent does goes through this
-one verb. The description is kept short on purpose (token economy).
+Every action an agent takes is one message to one channel. There is no separate 'shell'
+tool and no 'delegate' tool — those are just channels:
+    user        -> talk to the human
+    orchestrator-> (a worker) report to the orchestrator
+    worker_XX   -> (the orchestrator) give a mission to that worker
+    terminal    -> type a command in the shared living shell
+
+The harness routes the message. It never invents behaviour: it delivers to an inbox, or
+types into the PTY and sends the output back to the sender's inbox.
 """
-from . import shell
-
-NAME = "shell"
+NAME = "send_message"
 
 SCHEMA = {
     "type": "function",
     "function": {
         "name": NAME,
-        "description": "Run one shell command in the terminal and return its output and exit code.",
+        "description": ("Send a message to a channel. 'terminal' types a shell command and "
+                        "returns its output; 'user' talks to the human; 'orchestrator' reports "
+                        "to the orchestrator; 'worker_01'... gives a mission to that worker."),
         "parameters": {
             "type": "object",
             "properties": {
-                "command": {"type": "string", "description": "The shell command to run."}
+                "channel": {"type": "string",
+                            "description": "user | orchestrator | worker_XX | terminal"},
+                "text": {"type": "string",
+                         "description": "message body, or a shell command if channel=terminal"},
             },
-            "required": ["command"],
+            "required": ["channel", "text"],
         },
     },
 }
-
-
-def call(arguments, cwd=None):
-    """Execute the tool. `arguments` is the dict the model produced."""
-    command = str(arguments.get("command", "")).strip()
-    if not command:
-        return {"status": "fault", "result": "empty command"}
-    result = shell.run(command, cwd=cwd)
-    return {
-        "status": "ok" if result["exit"] == 0 else "error",
-        "result": result["output"],
-        "exit": result["exit"],
-    }

@@ -1,0 +1,83 @@
+plugins {
+  id 'com.android.application'
+  id 'org.jetbrains.kotlin.android'
+}
+
+// Le numero de version vit dans version.txt : un chiffre, une ligne.
+// Chaque build lit ce chiffre, puis avance d un cran — la version monte seule a chaque maj.
+def versionFile = rootProject.file("version.txt")
+def readVersion = { -> versionFile.exists() ? versionFile.text.trim() : "1.0" }
+def codeOf = { String v ->
+  def p = v.split("\\.")
+  (p[0] as int) * 10000 + (p.length > 1 ? (p[1] as int) * 100 : 0) + (p.length > 2 ? (p[2] as int) : 0)
+}
+
+// La porte vient du maitre : le bloc web de ma_config.yaml.
+// Aucun hote ni port n est ecrit en dur dans l application.
+def masterFile = rootProject.file("../ma_config.yaml")
+def webBlock = [:]
+if (masterFile.exists()) {
+  def lines = masterFile.readLines()
+  int at = lines.findIndexOf { it ==~ /^web:.*/ }
+  if (at >= 0) {
+    for (int j = at + 1; j < lines.size(); j++) {
+      def one = lines[j]
+      if (one ==~ /^\S.*/) break
+      def mm = one =~ /^\s+([a-z_]+):\s*"?([^"#]*)"?.*/
+      if (mm.matches()) webBlock[mm.group(1)] = mm.group(2).trim()
+    }
+  }
+}
+def doorHost = webBlock.reach ?: webBlock.host ?: "127.0.0.1"
+def doorPort = webBlock.port ?: 8771
+
+android {
+  namespace 'fr.ma.agent'
+  compileSdk 34
+
+  defaultConfig {
+    applicationId "fr.ma.agent"
+    minSdk 26            // TYPE_APPLICATION_OVERLAY existe a partir d ici
+    targetSdk 34         // API 34 : type de service d avant-plan obligatoire
+    versionName readVersion()
+    versionCode codeOf(readVersion())
+    buildConfigField "String", "DOOR_HOST", '"' + doorHost + '"'
+    buildConfigField "int", "DOOR_PORT", "${doorPort}"
+  }
+
+  buildFeatures { buildConfig true }
+
+  buildTypes {
+    release {
+      minifyEnabled true
+      shrinkResources true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+
+  kotlinOptions {
+    jvmTarget = '17'
+  }
+
+  lint { abortOnError true }
+}
+
+// l APK porte le chiffre du fichier ; le fichier avance seulement apres un build reussi
+tasks.matching { it.name == 'assembleDebug' || it.name == 'assembleRelease' }.configureEach {
+  doLast {
+    def parts = readVersion().split("\\.")
+    def next = (parts[0] as int) + "." + ((parts.length > 1 ? parts[1] as int : 0) + 1)
+    versionFile.text = next
+    println "version suivante : " + next
+  }
+}
+
+dependencies {
+  // Uniquement le noyau AndroidX : notification, couleurs, FileProvider.
+  implementation 'androidx.core:core-ktx:1.13.1'
+}

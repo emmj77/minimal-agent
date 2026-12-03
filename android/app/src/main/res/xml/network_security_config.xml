@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Le poste se joint par le tailnet, en clair : la V2 ne sert pas de certificat.
+     L autorite systeme reste absente : le telephone ne fait confiance qu a sa machine. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors>
+      <certificates src="@raw/bridge_cert" />
+    </trust-anchors>
+  </base-config>
+</network-security-config>

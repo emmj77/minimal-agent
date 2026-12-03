@@ -17,3 +17,12 @@ state/inbox.txt
 
 # Graphify code graph artifacts (regenerable)
 graphify-out/
+
+# Android build artifacts (regenerable, machine-specific)
+android/build/
+android/app/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/*.apk
+android/app/*.apk

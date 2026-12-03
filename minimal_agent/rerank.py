@@ -133,6 +133,40 @@ def effort_rank(level):
     return order.get(str(level).lower(), 2)
 
 
+def pick_tools(task, n=None):
+    """Propose the top-N tools from tool.db most relevant to `task`.
+
+    Pre-filters the catalog by keyword (SQL LIKE) to a bounded candidate set, then reranks
+    that subset by description. Returns [{id,name,category,description}], best-first."""
+    if n is None:
+        n = int(config.get("tools", "top_n", 8))
+    db = config.abspath(config.get("tools", "db_path", "state/tool.db"), "state/tool.db")
+    if not os.path.exists(db):
+        return []
+    words = [w for w in "".join(c if c.isalnum() else " " for c in (task or "").lower()).split()
+             if len(w) > 2][:6]
+    conn = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    like = " or ".join("tags like ? or description like ? or name like ?" for _ in words) or "1"
+    params = []
+    for w in words:
+        params += ["%" + w + "%"] * 3
+    rows = conn.execute(
+        "select id,name,category,tags,description from tools where %s limit 200" % like,
+        params).fetchall()
+    if not rows:                       # no keyword hit: fall back to a small sample
+        rows = conn.execute("select id,name,category,tags,description from tools "
+                            "order by category limit 200").fetchall()
+    conn.close()
+    if not rows:
+        return []
+    docs = [("%s %s %s" % (r[1], r[3], r[4]))[:400] for r in rows]
+    ranked = rerank(task, docs)
+    order = [i for i, _ in ranked] if ranked else list(range(len(rows)))
+    picked = [{"id": rows[i][0], "name": rows[i][1], "category": rows[i][2],
+               "description": rows[i][4]} for i in order[:n]]
+    return picked
+
+
 # ── terminal return filter (the reranker triages command output) ──────────────
 ERROR_HINTS = ("error", "erreur", "denied", "refusé", "refused", "not found",
                "no such", "cannot", "impossible", "failed", "échec", "traceback",

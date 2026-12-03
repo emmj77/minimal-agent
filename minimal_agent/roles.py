@@ -53,9 +53,26 @@ def _worker_model_effort(name):
     return (t.get("model") or None), (t.get("effort") or None)
 
 
+def _worker_tasks_text(name):
+    return " ".join(str(t.get("title", "")) for t in todo.tasks(name))
+
+
+def _worker_tool_block(name):
+    tasks = todo.tasks(name)
+    if not tasks:
+        return "(no tasks)"
+    picked = rerank.pick_tools(_worker_tasks_text(name))
+    if not picked:
+        return "(search state/tool.db by keyword)"
+    return "\n".join("  %s  %s — %s" % (p["id"], p["name"], (p.get("description") or "")[:80])
+                     for p in picked)
+
+
 def make_worker(name, cwd=None, session=None):
     tpl = config.get("prompts", "worker", "")
-    system = tpl.replace("{name}", name).replace("{tasks}", _worker_task_block(name))
+    system = (tpl.replace("{name}", name)
+                 .replace("{tools}", _worker_tool_block(name))
+                 .replace("{tasks}", _worker_task_block(name)))
     model_name, effort = _worker_model_effort(name)
     return runtime.Agent(name, system, cwd=cwd, session=session, role="worker",
                          model_name=model_name, effort=effort)

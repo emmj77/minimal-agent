@@ -93,6 +93,11 @@ todo:
 skills:
   db_path: "state/skill.db"              # id + tags + short body, referenced by id when delegating
 
+tools:
+  source: "/home/moussa/Documents/LA/tools"   # LA tool catalog (id/tool/tags/DESCRIPTION yamls)
+  db_path: "state/tool.db"               # imported catalog the worker searches by keyword (sqlite3)
+  top_n: 8                               # how many relevant tools the reranker proposes per task
+
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:
   orchestrator: |
@@ -131,6 +136,15 @@ prompts:
     (Use gio trash, never rm.) Do them in number order. When no task file remains, send
     your final report to the orchestrator: send_message(channel='orchestrator', text='...').
     Never invent a result: if a command fails, report the real error.
+
+    TOOLS CATALOG: a library of reusable tools lives in state/tool.db (table `tools`:
+    id, name, category, tags, description). When a task needs a capability, search it by
+    keyword with the shell, e.g.:
+      sqlite3 state/tool.db "select id,name,description from tools where tags like '%img%' or description like '%image%' limit 10"
+    The most relevant tools for your task are already proposed below — start there.
+
+    SUGGESTED TOOLS FOR THESE TASKS:
+    {tools}
 
     YOUR TASKS:
     {tasks}

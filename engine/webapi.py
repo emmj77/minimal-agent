@@ -1,0 +1,272 @@
+"""webapi — the single HTTP door `/api` for the mobile app (Ma Agent).
+
+One source of truth: this server reads state/ui.json and writes state/inbox.txt, the SAME
+flat files the GTK panel uses. The phone and the desktop therefore never diverge — they
+read one state, they post to one inbox. No second database, no second queue.
+
+Routes (the contract the Android Bridge speaks):
+  GET  /api           -> full state (turn, model, usage, agents, thinking, timeline,
+                         skills, projects, engines, head.sections, thread, spoken, ...)
+  GET  /api?lite=1    -> the light payload the phone polls during a turn
+                         (thread, timeline, thinking, journal)
+  GET  /ping          -> {ok, at}
+  POST /api  {gesture,args}:
+        user_say  {text}        append to inbox, wait for the reply, return it (synchronous)
+        engine_take {alias}      set the orchestrator model override
+        chat_post {to,body}      not wired yet (returns ok=false, honest)
+        voice_hear / voice_say   not wired yet (the sound pipeline is the next step)
+        client_note {text}       accepted, dropped
+
+Run:  python3 -m engine.webapi        (port from config web.port, default 8771)
+"""
+import json
+import os
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+from . import agentdb, config, project, ui
+
+# how long a user_say waits for the orchestrator's reply before returning what it has
+_REPLY_TIMEOUT = float(config.get("web", "reply_timeout_s", 170))
+
+
+def _version():
+    try:
+        head = os.path.join(config.root(), ".git", "HEAD")
+        with open(head) as fh:
+            ref = fh.read().strip()
+        if ref.startswith("ref:"):
+            with open(os.path.join(config.root(), ".git", ref.split(":", 1)[1].strip())) as fh:
+                return fh.read().strip()[:7]
+        return ref[:7]
+    except Exception:
+        return "ma"
+
+
+def _thread(msgs):
+    """Messages -> the thread the phone draws: role user/assistant, steps kept per turn."""
+    out = []
+    for m in msgs:
+        role = "user" if (m.get("kind") == "from_user" or m.get("agent") == "moi") else "assistant"
+        item = {"role": role, "text": m.get("text", ""), "ts": m.get("ts", 0)}
+        if m.get("reasoning"):
+            item["reasoning"] = m["reasoning"]
+        out.append(item)
+    return out
+
+
+def _timeline(d, msgs):
+    """Recent tool calls, in the shape the phone's timeline reads."""
+    out = []
+    for t in (d.get("tool_calls") or [])[-40:]:
+        out.append({"agent": t.get("agent", ""), "command": t.get("command", ""),
+                    "result": t.get("result", ""), "ts": t.get("ts", 0)})
+    return out
+
+
+def _head_sections(d):
+    """The labelled sections the Bridge.legacy() reads by exact label."""
+    proj = project.active()
+    proj_name = (proj or {}).get("name") or (proj or {}).get("slug") or "—"
+    workers = d.get("workers") or []
+    return [
+        {"label": "THE ACTIVE PROJECT", "body": proj_name},
+        {"label": "THE ACTIVE SKILL", "body": "—"},
+        {"label": "THE AGENTS", "body": "\n".join(workers) if workers else ""},
+        {"label": "THE LOADED SKILL PLAN", "body": ""},
+    ]
+
+
+def _state():
+    d = ui._load()
+    msgs = d.get("messages") or []
+    orch = d.get("orchestrator") or {}
+    tokens = d.get("tokens") or {}
+    thinking_on = bool(d.get("thinking"))
+    streaming = d.get("streaming") or ""
+    reasoning = d.get("reasoning") or ""
+    thinking_text = streaming or reasoning
+
+    try:
+        skills = [{"id": s["id"], "title": s.get("title", ""), "description": s.get("description", "")}
+                  for s in agentdb.skills_all()]
+    except Exception:
+        skills = []
+    try:
+        projects = agentdb.projects_all()
+    except Exception:
+        projects = []
+
+    models = d.get("models") or []
+    active_model = orch.get("model", "")
+    engines = [{"alias": m, "model": m, "active": m == active_model} for m in models]
+
+    agents = []
+    for w in (d.get("workers") or []):
+        agents.append({"name": w, "role": "worker", "active": True, "pid": None})
+    agents.insert(0, {"name": "orchestrator", "role": "orchestrator", "active": thinking_on,
+                      "pid": None})
+
+    return {
+        "at": d.get("ts", time.time()),
+        "version": _version(),
+        "turn": {"status": "busy" if thinking_on else "idle", "running": thinking_on},
+        "model": {"alias": active_model, "provider": orch.get("provider", "")},
+        "usage": {"prompt": tokens.get("prompt", 0), "out": tokens.get("completion", 0),
+                  "session": tokens.get("total", 0), "turn": 0},
+        "agents": agents,
+        "main": "orchestrator",
+        "thinking": {"text": thinking_text},
+        "timeline": _timeline(d, msgs),
+        "skills": skills,
+        "projects": projects,
+        "engines": engines,
+        "head": {"sections": _head_sections(d)},
+        "thread": _thread(msgs),
+        "spoken": {},
+        "terminal": {"feed": [{"kind": t.get("agent", ""), "text": t.get("command", "")}
+                              for t in (d.get("tool_calls") or [])[-40:]]},
+    }
+
+
+def _lite():
+    d = ui._load()
+    msgs = d.get("messages") or []
+    return {
+        "thread": _thread(msgs),
+        "timeline": _timeline(d, msgs),
+        "thinking": {"text": (d.get("streaming") or d.get("reasoning") or "")},
+        "journal": [{"kind": t.get("agent", ""), "text": t.get("command", "")}
+                    for t in (d.get("tool_calls") or [])[-40:]],
+    }
+
+
+def _append_inbox(text):
+    p = config.abspath(config.get("ui", "inbox", "state/inbox.txt"), "state/inbox.txt")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "a", encoding="utf-8") as fh:
+        fh.write(str(text).replace("\n", " ").strip() + "\n")
+
+
+def _wait_reply(baseline_ts, timeout):
+    """Block until the orchestrator posts a to_user message newer than baseline_ts."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        d = ui._load()
+        for m in reversed(d.get("messages") or []):
+            if (m.get("kind") == "to_user" or m.get("agent") == "orchestrator") \
+                    and float(m.get("ts", 0)) > baseline_ts:
+                return m.get("text", "")
+        time.sleep(0.3)
+    return ""
+
+
+def _user_say(text):
+    d = ui._load()
+    base = max([float(m.get("ts", 0)) for m in (d.get("messages") or [])] or [time.time()])
+    _append_inbox(text)
+    reply = _wait_reply(base, _REPLY_TIMEOUT)
+    ok = bool(reply)
+    return {"ok": ok, "text": text,
+            "turn": {"reply": reply, "said": text},
+            "response": reply}
+
+
+def _engine_take(alias):
+    """Persist the orchestrator model override (read live by config.get)."""
+    p = os.path.join(config.root(), "state", "overrides.json")
+    try:
+        with open(p) as fh:
+            obj = json.load(fh) or {}
+    except Exception:
+        obj = {}
+    obj["roles.orchestrator.model"] = alias
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False)
+    os.replace(tmp, p)
+    return {"ok": True, "alias": alias}
+
+
+def _gesture(gesture, args):
+    g = (gesture or "").strip()
+    args = args or {}
+    if g == "user_say":
+        return _user_say(args.get("text", ""))
+    if g == "engine_take":
+        return _engine_take(args.get("alias", ""))
+    if g == "client_note":
+        return {"ok": True}
+    if g in ("voice_hear", "voice_say"):
+        return {"ok": False, "text": "", "error": "le pipeline sonore n'est pas encore branché"}
+    if g == "chat_post":
+        return {"ok": False, "text": "chat non branché", "error": "not wired"}
+    return {"ok": False, "error": "geste inconnu: %s" % g}
+
+
+class _Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):        # keep the terminal quiet
+        pass
+
+    def _send(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except BrokenPipeError:
+            pass
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        try:
+            if u.path == "/ping":
+                return self._send(200, {"ok": True, "at": time.time()})
+            if u.path == "/api":
+                if q.get("lite", ["0"])[0] in ("1", "true"):
+                    return self._send(200, _lite())
+                return self._send(200, _state())
+            return self._send(404, {"ok": False, "error": "not found"})
+        except Exception as e:
+            return self._send(500, {"ok": False, "error": str(e)})
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(n) if n else b"{}"
+            obj = json.loads(raw.decode("utf-8") or "{}")
+        except Exception as e:
+            return self._send(400, {"ok": False, "error": "bad json: %s" % e})
+        try:
+            if u.path == "/api":
+                return self._send(200, _gesture(obj.get("gesture"), obj.get("args")))
+            return self._send(404, {"ok": False, "error": "not found"})
+        except Exception as e:
+            return self._send(500, {"ok": False, "error": str(e)})
+
+
+def run():
+    host = config.get("web", "host", "0.0.0.0")
+    port = int(config.get("web", "port", 8771))
+    srv = ThreadingHTTPServer((host, port), _Handler)
+    srv.daemon_threads = True
+    print("webapi on http://%s:%d/api" % (host, port), flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    run()

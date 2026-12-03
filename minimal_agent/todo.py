@@ -86,7 +86,7 @@ def workers_with_tasks():
 
 
 def line(worker, number, data):
-    """One-line display: total + skill together, as Moussa wants."""
+    """One-line display: total + skill together."""
     n = len(_scan(worker))
     return "[%s] #%02d skill=%d (%d restante·s) %s" % (
         worker, number, int(data.get("skill", 0)), n, data.get("title", ""))

@@ -104,7 +104,7 @@ skills:
   db_path: "state/skill.db"              # id + tags + short body, referenced by id when delegating
 
 tools:
-  source: "/home/moussa/Documents/LA/tools"   # initial catalog import; MINIMAL_AGENT's own tools now
+  source: "tools"                        # optional seed dir for the initial catalog import
   db_path: "state/tool.db"               # imported catalog the worker searches by keyword (sqlite3)
   top_n: 8                               # how many relevant tools the reranker proposes per task
 

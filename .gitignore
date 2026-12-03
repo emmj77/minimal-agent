@@ -1,4 +1,16 @@
+# Python
 __pycache__/
 *.pyc
+*.pyo
+
+# Personal / local state (never publish)
 state/
 secrets.yaml
+
+# Personal project workspaces and notes
+projects/
+docs_conversation_origine.md
+
+# Local overrides
+state/overrides.json
+state/inbox.txt

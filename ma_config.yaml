@@ -1,0 +1,33 @@
+# Minimal Agent — single source of truth.
+# No path, model setting, timeout or rule is hardcoded in the code: everything lives here.
+# The only bootstrap is the location of THIS file (overridable with MA_CONFIG).
+
+model:
+  base_url: "http://127.0.0.1:8091/v1"   # local OpenAI-compatible endpoint
+  model: "LFM3-1.7B-Q4_K_M.gguf"
+  api_key: ""                            # empty for a local model
+  temperature: 0.2
+  timeout: 120                           # seconds per model call
+
+shell:
+  interpreter: "/bin/bash"
+  max_output: 4000                       # bytes of command output shown to the model
+  quiet_exit: 0.8                        # seconds of silence that ends a read
+  timeout: 60                            # hard cap per command, seconds
+  cwd: null                              # null = process working directory
+
+agent:
+  max_rounds: 12                         # runaway guard only; a normal turn is 1-4 rounds
+
+# Safety is delegated to the harness, not the model.
+sandbox:
+  enabled: false                         # flip to true to wrap every command in landrun
+  tool: "landrun"
+  read_only: ["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc"]
+  read_exec: ["/usr", "/lib", "/lib64", "/bin", "/sbin"]
+  read_write: []                         # writable perimeter; filled per project
+
+guard:
+  enabled: false                         # harness-level interception of destructive verbs
+  rm_to_trash: true                      # rm -> gio trash (deterministic, no real delete)
+  forbidden: ["shred", "dd", "mkfs", "mke2fs", "wipefs", "shutdown", "reboot", "poweroff"]

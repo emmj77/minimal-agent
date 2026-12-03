@@ -53,14 +53,6 @@ class Agent:
                      lambda m: m.group(1) + current + m.group(2), content, count=1, flags=re.S)
         self.messages[0]["content"] = new
 
-    # ── mailbox ──
-    def post(self, text, sender="user"):
-        """Put an incoming message into this agent's own history + inbox."""
-        BUS.send(self.name, sender, text)
-
-    def _receive(self, timeout=None):
-        return BUS.receive(self.name, timeout=timeout)
-
     # ── one wake ──
     def wake(self, incoming_text=None, sender="user"):
         """Run one wake: think and act until the model stops calling tools.
@@ -93,7 +85,6 @@ class Agent:
                 if self.name == "orchestrator":
                     if final.strip():
                         BUS.send(busmod.USER, self.name, final)
-                        stats.orch_message(final, "answer")
                         ui.add_message(self.name, final, kind="to_user", for_user=True)
                 else:
                     self._report(final, "final text")
@@ -138,10 +129,6 @@ class Agent:
             lp = int(config.get("limits", "log_preview", 500))
             db.log_event(self.session, self.name, "terminal", text + "\n=> " + out_text[:lp])
             ui.add_tool_call(self.name, text, out_text)
-            if self.name == "orchestrator":
-                stats.orch_message(text, "terminal")
-            else:
-                stats.worker_step(self.name, "terminal", text[:int(config.get("limits", "step_preview", 60))])
             # terminal output is the synchronous TOOL RESULT (no self re-wake loop).
             return {"status": "ok", "result": filtered, "exit": res["exit"],
                     "filtered": kept, "total": total}
@@ -149,7 +136,7 @@ class Agent:
         if channel == busmod.USER:
             BUS.send(busmod.USER, self.name, text)
             if self.name == "orchestrator":
-                stats.orch_message(text, "to_user")
+                ui.add_message(self.name, text, kind="to_user", for_user=True)
             return {"status": "ok", "result": "sent to user"}
 
         if channel == "orchestrator":

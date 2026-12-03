@@ -68,16 +68,17 @@ local_first_below_effort: "low"          # efforts none/low may use the local mo
 # ── Limits & tunables (externalised; nothing hardcoded in the code) ──
 limits:
   title_max: 60                          # todo title max chars
-  max_messages: 200                      # UI message ring buffer
   result_max: 4000                       # terminal result bytes shown to a model
   log_preview: 500                       # bytes of command output kept in log.db
-  step_preview: 60                       # chars of a step in stats
-  answer_preview: 200                    # chars used when ranking next task
   models_top_n: 5                        # how many models the reranker offers per task
+  rerank_words: 6                        # keyword words per tool search
+  rerank_doc_slice: 400                  # chars of a tool doc fed to the reranker
+  tool_desc_preview: 80                  # chars of a tool description in the worker prompt
   pty_read_buffer: 4096                  # bytes per read on the pty
   pty_poll: 0.2                          # seconds select() waits for command output
   pty_settle: 0.4                        # seconds to wait for the prompt at spawn
   port_check_timeout: 0.05               # seconds per local server port probe
+  ui_preview: 500                        # UI feed: chars kept per command/result
   ui_max_messages: 200                   # UI feed: message ring size
   ui_max_tool_calls: 200                 # UI feed: tool-call ring size
 
@@ -121,6 +122,7 @@ projects:
 daemon:
   idle_hours: 1                          # if idle, wake the orchestrator every N hours to advance a project
   inbox_poll: 1.5                        # seconds between inbox/worker checks
+  backoff_s: 60                          # seconds to wait before retrying a stuck open todo
 
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:

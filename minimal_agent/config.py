@@ -70,10 +70,3 @@ def section(name):
 def secret(name, default=None):
     """Read one API key from secrets.yaml by name."""
     return _load_secrets().get(name, default)
-
-
-def reload():
-    """Drop both caches (tests / config edits)."""
-    global _CACHE, _SECRETS
-    _CACHE = None
-    _SECRETS = None

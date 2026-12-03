@@ -64,7 +64,7 @@ def run():
         if _todo_unfinished():
             _run_turn("Une tâche reste ouverte: termine-la.", effort="low")
             last_active = time.time()
-            _sleep(60)          # don't hammer a stuck todo; retry after a minute
+            _sleep(float(config.get("daemon", "backoff_s", 60)))  # don't hammer a stuck todo
             continue
 
         # 3. idle for idle_hours -> advance a project (round-robin)

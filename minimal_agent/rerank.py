@@ -5,9 +5,9 @@ It talks to two local llama.cpp servers (declared in config, never hardcoded):
   - reranker  POST /v1/rerank      {model, query, documents:[...]} -> scored list
   - embedder  POST /v1/embeddings  {model, input}                  -> vector
 
-The schemas of everything injectable live in a SQLite DB (rerank.db, built by seed()):
-each row is (kind, ref, text) — kind in effort|tool|skill|reflex. Selection = score the
-incoming query against the candidate texts of one kind, keep the relevant ones.
+rerank.db (built by seed()) holds the effort prototypes only — each row is (kind, ref,
+text). Tools live in tool.db and skills in skill.db; this module simply reranks whatever
+candidate texts it is handed and returns the best indices.
 
 Nothing here calls a generative model. It only decides, cheaply, on the CPU/GPU reranker.
 """
@@ -107,6 +107,12 @@ def effort_of(query, floor=None):
     return level
 
 
+def _top_indices(docs, query, n):
+    """Best-first indices of the top-n `docs` vs `query`; first n if the reranker is down."""
+    ranked = rerank(query, docs)
+    return [i for i, _ in ranked[:n]] if ranked else list(range(min(n, len(docs))))
+
+
 def pick_models(task, n=None):
     """Pick the top-N curated models most relevant to `task`, by reranking its tags.
 
@@ -117,11 +123,8 @@ def pick_models(task, n=None):
         return []
     if n is None:
         n = int(config.get("limits", "models_top_n", 5))
-    ranked = rerank(task, [m.get("tags", "") or m.get("id", "") for m in models])
-    if not ranked:
-        picked = models[:n]
-    else:
-        picked = [models[i] for i, _ in ranked[:n]]
+    docs = [m.get("tags", "") or m.get("id", "") for m in models]
+    picked = [models[i] for i in _top_indices(docs, task, n)]
     local_first = str(config.top("local_first_below_effort", "") or "").lower()
     if local_first and effort_rank(effort_of(task)) <= effort_rank(local_first):
         picked = sorted(picked, key=lambda m: 0 if m.get("provider") == "local" else 1)
@@ -143,8 +146,9 @@ def pick_tools(task, n=None):
     db = config.abspath(config.get("tools", "db_path", "state/tool.db"), "state/tool.db")
     if not os.path.exists(db):
         return []
+    nwords = int(config.get("limits", "rerank_words", 6))
     words = [w for w in "".join(c if c.isalnum() else " " for c in (task or "").lower()).split()
-             if len(w) > 2][:6]
+             if len(w) > 2][:nwords]
     conn = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
     like = " or ".join("tags like ? or description like ? or name like ?" for _ in words) or "1"
     params = []
@@ -159,11 +163,10 @@ def pick_tools(task, n=None):
     conn.close()
     if not rows:
         return []
-    docs = [("%s %s %s" % (r[1], r[3], r[4]))[:400] for r in rows]
-    ranked = rerank(task, docs)
-    order = [i for i, _ in ranked] if ranked else list(range(len(rows)))
+    cut = int(config.get("limits", "rerank_doc_slice", 400))
+    docs = [("%s %s %s" % (r[1], r[3], r[4]))[:cut] for r in rows]
     picked = [{"id": rows[i][0], "name": rows[i][1], "category": rows[i][2],
-               "description": rows[i][4]} for i in order[:n]]
+               "description": rows[i][4]} for i in _top_indices(docs, task, n)]
     return picked
 
 

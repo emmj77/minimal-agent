@@ -65,7 +65,8 @@ def _worker_tool_block(name):
     picked = rerank.pick_tools(_worker_tasks_text(name))
     if not picked:
         return "(search state/tool.db by keyword)"
-    return "\n".join("  %s  %s — %s" % (p["id"], p["name"], (p.get("description") or "")[:80])
+    cut = int(config.get("limits", "tool_desc_preview", 80))
+    return "\n".join("  %s  %s — %s" % (p["id"], p["name"], (p.get("description") or "")[:cut])
                      for p in picked)
 
 

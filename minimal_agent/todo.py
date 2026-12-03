@@ -85,17 +85,6 @@ def workers_with_tasks():
             and any(_NAME.match(f) for f in os.listdir(os.path.join(root, w)))]
 
 
-def complete(worker, number):
-    """Worker validated a task -> remove the file. Returns the removed data or None."""
-    p = _path(worker, number)
-    if not os.path.exists(p):
-        return None
-    with open(p, encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
-    os.remove(p)
-    return data
-
-
 def line(worker, number, data):
     """One-line display: total + skill together, as Moussa wants."""
     n = len(_scan(worker))

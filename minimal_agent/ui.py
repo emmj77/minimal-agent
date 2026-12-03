@@ -27,7 +27,7 @@ def _inbox_path():
 
 def _blank():
     return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
-            "workers": [], "servers": [], "messages": [], "tool_calls": [],
+            "workers": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
             "pending_for_user": 0}
 
@@ -72,12 +72,6 @@ def set_workers(names):
     _save(d)
 
 
-def set_servers(servers):
-    d = _load()
-    d["servers"] = list(servers)
-    _save(d)
-
-
 def set_orchestrator(model, provider):
     d = _load()
     d["orchestrator"] = {"model": model, "provider": provider}
@@ -102,16 +96,11 @@ def add_message(agent, text, kind="msg", for_user=False):
 
 def add_tool_call(agent, command, result=""):
     d = _load()
-    entry = {"ts": time.time(), "agent": agent, "command": str(command)[:500],
-             "result": str(result)[:500]}
+    cut = int(config.get("limits", "ui_preview", 500))
+    entry = {"ts": time.time(), "agent": agent, "command": str(command)[:cut],
+             "result": str(result)[:cut]}
     d["tool_calls"].append(entry)
     d["tool_calls"] = d["tool_calls"][-_max("tool_calls"):]
-    _save(d)
-
-
-def clear_pending():
-    d = _load()
-    d["pending_for_user"] = 0
     _save(d)
 
 

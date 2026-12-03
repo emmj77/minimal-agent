@@ -7,8 +7,6 @@ Layout (state-managed by the agent, one source of truth per project):
 """
 import os
 
-import yaml
-
 from . import config
 
 
@@ -25,20 +23,6 @@ def _slugs():
         if os.path.isdir(os.path.join(root, name)):
             out.append(name)
     return out
-
-
-def list_projects():
-    """[{slug, id, path, tags, summary}] for every project folder."""
-    res = []
-    for slug in _slugs():
-        yml = os.path.join(_root(), slug, "project.yml")
-        d = {}
-        if os.path.exists(yml):
-            with open(yml, encoding="utf-8") as fh:
-                d = yaml.safe_load(fh) or {}
-        res.append({"slug": slug, "id": d.get("id", ""), "path": d.get("path", ""),
-                    "tags": d.get("tags", []), "summary": d.get("SUMMARY", {})})
-    return res
 
 
 def read(slug, name):

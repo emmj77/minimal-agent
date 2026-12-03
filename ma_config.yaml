@@ -113,8 +113,11 @@ memory:
   max_lines: 50                          # window: add at bottom, drop the oldest at top beyond this
 
 ui:
-  path: "state/ui.json"                  # shared state the Cinnamon applet polls
-  inbox: "state/inbox.txt"               # applet -> harness: one user message per line
+  path: "state/ui.json"                  # shared state the panel/applet polls
+  inbox: "state/inbox.txt"               # panel -> harness: one user message per line
+  panel_width: 460                       # GTK window width (px)
+  panel_height: 720                      # GTK window height (px)
+  keep_above: true                       # keep the GTK panel above other windows
 
 projects:
   dir: "projects"                        # projects/<slug>/{project.yml,project.md,bigtodo.md}

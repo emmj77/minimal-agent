@@ -79,6 +79,16 @@ def run():
     last_active = time.time()
     last_project = None
     last_server = 0.0
+    # ── voice: speak the orchestrator's replies to the human (streaming + barge-in) ──
+    voice = None
+    if config.get("voice", "speak_every_turn", True):
+        try:
+            from .voice import VoicePipeline
+            voice = VoicePipeline()
+            ui.on_user_message(voice.say)   # every for_user message is spoken, sentence by sentence
+        except Exception as _e:
+            print("[voice] disabled:", _e)
+            voice = None
     # publish server status right away so the applet shows it at once
     ui.set_servers(_server_status())
     ui.set_models([m.get("id") for m in (config.section("models") or []) if m.get("id")])
@@ -88,6 +98,19 @@ def run():
     last_active = time.time()
 
     while True:
+        # barge-in: the app/panel drops state/interrupt -> stop the voice immediately
+        if voice is not None:
+            ipath = config.abspath("state/interrupt", "state/interrupt")
+            import os as _os
+            if _os.path.exists(ipath):
+                try:
+                    voice.interrupt()
+                finally:
+                    try:
+                        _os.unlink(ipath)
+                    except OSError:
+                        pass
+
         # keep the applet's server lamps fresh, cheaply (every server_every seconds)
         if time.time() - last_server >= server_every:
             ui.set_servers(_server_status())

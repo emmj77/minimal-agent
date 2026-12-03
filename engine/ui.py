@@ -163,6 +163,24 @@ def set_streaming(text):
     _save(d)
 
 
+# ── message speak-hooks (decoupled: the daemon registers a voice callback) ──
+_user_listeners = []
+
+
+def on_user_message(fn):
+    """Register fn(text) called whenever a message is addressed to the human."""
+    if fn not in _user_listeners:
+        _user_listeners.append(fn)
+
+
+def _emit_user(text):
+    for fn in list(_user_listeners):
+        try:
+            fn(str(text))
+        except Exception:
+            pass
+
+
 # ── messages / tool calls (ring, bounded) ──
 def _max(kind):
     return int(config.get("limits", "ui_max_%s" % kind, 200))
@@ -183,6 +201,8 @@ def add_message(agent, text, kind="msg", for_user=False, reasoning=""):
     if for_user:
         d["pending_for_user"] = int(d.get("pending_for_user", 0)) + 1
     _save(d)
+    if for_user and str(text).strip():
+        _emit_user(text)
 
 
 def add_tool_call(agent, command, result=""):

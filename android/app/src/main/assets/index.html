@@ -44,6 +44,7 @@
     <section id="viewChat" class="view">
       <div id="banner" class="banner" aria-live="polite">
         <span class="banner-dot" aria-hidden="true"></span>
+        <span class="banner-project" id="bannerProject"></span>
         <span class="banner-model" id="bannerModel">modèle —</span>
         <span class="banner-prov" id="bannerProvider"></span>
       </div>
@@ -76,45 +77,21 @@
       </div>
     </section>
 
-    <!-- ACTIVITÉ -->
+    <!-- INFO (ex-Activité) : serveurs actifs + état de la machine -->
     <section id="viewActivity" class="view hidden">
       <div class="page">
 
         <div class="card">
-          <div class="card-head"><h2>Sections du poste</h2><span id="actSectionsMeta" class="tag">—</span></div>
-          <div id="actSections" class="sections"></div>
+          <div class="card-head"><h2>Serveurs actifs</h2><span id="infoServersMeta" class="tag">—</span></div>
+          <div id="infoServers" class="servers-list"><p class="muted small">Lecture…</p></div>
         </div>
 
         <div class="card">
-          <div class="card-head"><h2>Agents</h2></div>
-          <div id="actAgents" class="agents-list"><p class="muted small">—</p></div>
+          <div class="card-head"><h2>État de la machine</h2></div>
+          <div id="infoMachine" class="sections"><p class="muted small">—</p></div>
         </div>
 
-        <div class="card">
-          <div class="card-head"><h2>Chat inter-agent</h2></div>
-          <div id="actBoard" class="board"><p class="muted small">La conversation entre agents.</p></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h2>Tour en cours</h2><span id="actBadge" class="tag">repos</span></div>
-          <p id="actState" class="muted">Aucun tour. Le journal et le raisonnement repartent à zéro à chaque tour.</p>
-          <div id="actTools" class="chips"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h2>Raisonnement</h2></div>
-          <pre id="actThinking" class="mono">—</pre>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2>Plan du poste</h2>
-            <button id="planRefresh" class="ghost sm" type="button">Lire /plan</button>
-          </div>
-          <pre id="actPlan" class="mono">—</pre>
-        </div>
-
-        <p class="foot-note">Vue unifiée du pipeline : skill, projet, agents et conversation viennent du poste (mêmes routes que le dashboard et le CLI).</p>
+        <p class="foot-note">Vue du poste : serveurs et état viennent de Minimal Agent (mêmes données que le panneau).</p>
       </div>
     </section>
 
@@ -126,7 +103,7 @@
           <div class="card-head"><h2>Le pont</h2></div>
           <label class="field-label" for="addr">Adresse du poste</label>
           <div class="row">
-            <input id="addr" type="url" inputmode="url" spellcheck="false" placeholder="https://100.66.81.33:8766">
+            <input id="addr" type="url" inputmode="url" spellcheck="false" placeholder="http://100.66.81.33:8771">
             <button id="saveAddr" class="primary sm" type="button">Garder</button>
           </div>
           <div class="row between">
@@ -254,9 +231,6 @@
       <svg viewBox="0 0 24 24" class="ic"><path d="M12 5v14M5 12h14"/></svg>
     </button>
     <textarea id="input" rows="1" placeholder="Écris à Ma Agent…" enterkeyhint="send" maxlength="8000"></textarea>
-    <button id="micBtn" class="icon-btn mic-btn" type="button" aria-label="Parler">
-      <svg viewBox="0 0 24 24" class="ic"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM17 11a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>
-    </button>
     <button id="sendBtn" class="send" type="submit" aria-label="Envoyer" disabled>
       <svg viewBox="0 0 24 24" class="ic"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
     </button>
@@ -270,7 +244,7 @@
     </button>
     <button class="tab" type="button" data-tab="activity">
       <svg viewBox="0 0 24 24" class="ic"><path d="M3 12h4l2.5-6 3 12L15 12h6"/></svg>
-      <span>Activité</span>
+      <span>Info</span>
     </button>
     <button class="tab" type="button" data-tab="settings">
       <svg viewBox="0 0 24 24" class="ic"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-4l-.4 2.1a7 7 0 0 0-1.7 1l-2.3-1-2 3.4L6 11a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 1.7 1l.4 2.1h4l.4-2.1a7 7 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1z"/></svg>

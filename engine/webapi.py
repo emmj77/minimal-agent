@@ -79,6 +79,24 @@ def _head_sections(d):
     ]
 
 
+_BOARD_CACHE = {"at": 0.0, "data": []}
+
+
+def _board_cached():
+    """Machine state (GPU/RAM/network/system) for the Info page, cached ~4s (nvidia-smi cost)."""
+    now = time.time()
+    if now - _BOARD_CACHE["at"] < 4.0 and _BOARD_CACHE["data"]:
+        return _BOARD_CACHE["data"]
+    try:
+        from . import board
+        data = board.sections()
+    except Exception:
+        data = []
+    _BOARD_CACHE["at"] = now
+    _BOARD_CACHE["data"] = data
+    return data
+
+
 def _state():
     d = ui._load()
     msgs = d.get("messages") or []
@@ -122,6 +140,9 @@ def _state():
         "timeline": _timeline(d, msgs),
         "skills": skills,
         "projects": projects,
+        "project": (project.active() or {}).get("name") or "",
+        "servers": d.get("servers") or [],
+        "board": _board_cached(),
         "engines": engines,
         "head": {"sections": _head_sections(d)},
         "thread": _thread(msgs),

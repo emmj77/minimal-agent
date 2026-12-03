@@ -5,7 +5,17 @@
   'use strict';
 
   const A = () => (window.Android && typeof window.Android === 'object' ? window.Android : null);
-  const $ = (s, r = document) => r.querySelector(s);
+  // Un élément absent ne doit jamais casser le script : on renvoie un objet muet.
+  const _GHOST = new Proxy({}, {
+    get(_, k) {
+      if (k === 'classList') return { add() {}, remove() {}, toggle() {}, contains() { return false; } };
+      if (k === 'style') return {};
+      if (k === 'children' || k === 'childNodes') return [];
+      return () => _GHOST;               // toute méthode (addEventListener, appendChild…) = no-op
+    },
+    set() { return true; }                // textContent/innerHTML/className = accepte et ignore
+  });
+  const $ = (s, r = document) => r.querySelector(s) || _GHOST;
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const KEY = 'jarvis.thread.v3';
   const MAX = 120;
@@ -41,7 +51,7 @@
     btnOverlay: $('#btnOverlay'), btnAppSettings: $('#btnAppSettings'),
     serviceSw: $('#serviceSw'), engines: $('#engines'), enginesRefresh: $('#enginesRefresh'),
     clearBtn: $('#clearBtn'), toast: $('#toast'),
-    banner: $('#banner'), bannerModel: $('#bannerModel'), bannerProvider: $('#bannerProvider'),
+    banner: $('#banner'), bannerProject: $('#bannerProject'), bannerModel: $('#bannerModel'), bannerProvider: $('#bannerProvider'),
     speakingPill: $('#speakingPill'), speakingWho: $('#speakingWho'),
     actAgents: $('#actAgents'), actBoard: $('#actBoard'),
     approvalBar: $('#approvalBar'), approvalWho: $('#approvalWho'),
@@ -613,6 +623,9 @@
     const m = st && st.model ? st.model : {};
     const model = m.model || m.alias || '—';
     const prov = m.provider && m.provider !== model ? m.provider : '';
+    // le projet chargé, avant le modèle
+    const proj = st && st.project ? String(st.project).trim() : '';
+    el.bannerProject.textContent = proj && proj !== '—' ? '📁 ' + proj : '';
     el.bannerModel.textContent = model;
     el.bannerProvider.textContent = prov ? '· ' + prov : '';
     if (st && st.names && st.names.main) S.mainName = prettyAgent(st.names.main);
@@ -667,31 +680,61 @@
     if (!st) return;
     setBanner(st);
     adoptThread(st.thread);          // la meme source que le dashboard : les lignes de la session
-    // la page Activite montre les sections du poste, telles que le head les ecrit — aucune carte morte
-    const box = $('#actSections');
-    const meta = $('#actSectionsMeta');
+    renderInfo(st);                  // page Info : serveurs actifs + état machine
+  }
+
+  // Page Info : les serveurs (up/down) + l'état de la machine, tels que Minimal Agent les sert.
+  function renderInfo(st) {
+    const box = $('#infoServers');
     if (box) {
-      const secs = (st.head && Array.isArray(st.head.sections)) ? st.head.sections : [];
-      if (meta) meta.textContent = secs.length ? secs.length + ' sections' : '—';
+      const servers = Array.isArray(st.servers) ? st.servers : [];
+      const meta = $('#infoServersMeta');
+      if (meta) {
+        const up = servers.filter(s => s.up).length;
+        meta.textContent = servers.length ? (up + '/' + servers.length + ' actifs') : '—';
+      }
       box.innerHTML = '';
-      if (!secs.length) box.appendChild(el0('p', 'muted small', 'Le poste n a rien écrit.'));
-      secs.forEach((one) => {
+      if (!servers.length) {
+        box.appendChild(el0('p', 'muted small', 'Aucun serveur configuré.'));
+      }
+      servers.forEach(s => {
         const row = document.createElement('div');
-        row.className = 'sec-row';
-        const name = document.createElement('div');
-        name.className = 'sec-name';
-        name.textContent = String(one.label || one.name || '·');
-        const body = document.createElement('pre');
-        body.className = 'sec-body';
-        body.textContent = String(one.body || '—');
-        row.appendChild(name);
-        row.appendChild(body);
+        row.className = 'srv-row';
+        const dot = document.createElement('span');
+        dot.className = 'dot' + (s.up ? ' on' : (s.idle ? ' idle' : ''));
+        const nm = document.createElement('span');
+        nm.className = 'srv-name';
+        nm.textContent = s.name || '?';
+        const port = document.createElement('span');
+        port.className = 'srv-port';
+        port.textContent = s.port ? (':' + s.port) : '';
+        const stt = document.createElement('span');
+        stt.className = 'srv-state ' + (s.up ? 'ok' : (s.idle ? 'idle' : 'bad'));
+        stt.textContent = s.up ? 'actif' : (s.idle ? 'veille' : 'arrêté');
+        row.appendChild(dot); row.appendChild(nm); row.appendChild(port); row.appendChild(stt);
         box.appendChild(row);
       });
     }
-    if (st.turn && typeof st.turn.running === 'boolean' && !S.busy) {
-      el.actBadge.textContent = st.turn.running ? 'en cours' : 'repos';
-      el.actBadge.className = 'tag ' + (st.turn.running ? 'bad' : '');
+    // état machine : sections {name, rows:[{title, verdict, ok}]} venues du board
+    const mach = $('#infoMachine');
+    if (mach && Array.isArray(st.board)) {
+      mach.innerHTML = '';
+      st.board.forEach(sec => {
+        if (!sec || !Array.isArray(sec.rows)) return;
+        const block = document.createElement('div');
+        block.className = 'mach-block';
+        const h = el0('div', 'mach-name', (sec.icon ? sec.icon + ' ' : '') + (sec.name || ''));
+        block.appendChild(h);
+        sec.rows.forEach(r => {
+          const line = document.createElement('div');
+          line.className = 'mach-row';
+          const t = el0('span', 'mach-title', r.title || '');
+          const v = el0('span', 'mach-verdict ' + (r.ok ? 'ok' : 'bad'), r.verdict || '');
+          line.appendChild(t); line.appendChild(v);
+          block.appendChild(line);
+        });
+        mach.appendChild(block);
+      });
     }
   }
 

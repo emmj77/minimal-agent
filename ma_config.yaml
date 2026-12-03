@@ -45,6 +45,10 @@ db:
   log_path: "state/log.db"               # full raw history (never truncated), consultable
   session_path: "state/session.db"       # session state + sticky notes
 
+todo:
+  dir: "state/todo_worker"               # one file per worker task: todo_worker_01, _02, ...
+  notify_done: true                      # push a line to the UI on each step, without waking the orchestrator
+
 # Safety is delegated to the harness, not the model.
 sandbox:
   enabled: false                         # flip to true to wrap every command in landrun

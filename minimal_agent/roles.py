@@ -1,32 +1,38 @@
 """Orchestrator + worker roles, with strictly separated mailboxes.
 
 Orchestrator: the only one that talks to the human. It plans, decides, delegates and
-supervises — but never runs technical work: it has NO shell. Its tools are `delegate`
-(hand work to a worker) and `recall` (read past session history from log.db).
+supervises — but never runs technical work: it has NO shell. Tools: `delegate` (hand a
+mission to a worker), `recall` (read session history), `todo_add` (author worker tasks).
 
-Worker: runs ONE mission handed by the orchestrator with the `shell` tool. It NEVER
-sees the human's messages — only the mission string. That isolation is the whole point.
+Worker: runs ONE mission handed by the orchestrator with the `shell` tool, and marks
+step progress with `worker_todo_update`. It NEVER sees the human's messages.
 
-Every raw event (human turn, mission, command, output, answer) is written to log.db by
-the harness, never truncated there.
+Todos & notifications: the worker's step updates are intercepted by the harness, which
+moves the task file and pushes a one-line UI event — WITHOUT waking the orchestrator.
+The orchestrator only hears back when the batch is finished or the worker is blocked.
+
+Every raw event is written to log.db, never truncated.
 """
 import time
 
 from . import agent as agent_mod
-from . import db
+from . import db, todo
 
 ORCH_SYSTEM = """You are the orchestrator. You talk to the human. You plan, decide, delegate and
 supervise. You do NOT run technical work yourself: the shell is the worker's job, never
-yours. You have no shell tool. You plan with the `delegate` tool: hand a self-standing
-mission to a worker (what to produce, where, how to prove it), then read its result,
-check it against reality if needed (via a worker), and answer the human briefly.
-You may also recall past session context with `recall` when useful.
+yours. You have no shell tool.
+Tools: `todo_add` to author worker tasks (one file per task), `delegate` to hand a
+self-standing mission to a worker, `recall` to read past session context.
+To plan a multi-step job: first add the tasks, then delegate. When the worker returns,
+read its result, check it against reality if needed (via a worker), and answer briefly.
 Always answer in the human's language."""
 
 WORKER_SYSTEM = """You are a worker. You execute ONE mission with the `shell` tool.
 You never see the human; the mission is your whole instruction. Work step by step,
-run commands to get real output, and finish by stating plainly what you produced and
-where. Never invent a result: if a command fails, report the real error."""
+run commands to get real output. When a step of your plan is done, call
+`worker_todo_update` with its number and status ("doing" or "done") to record progress.
+Finish by stating plainly what you produced and where. Never invent a result: if a
+command fails, report the real error."""
 
 DELEGATE_SCHEMA = {
     "type": "function",
@@ -59,6 +65,39 @@ RECALL_SCHEMA = {
     },
 }
 
+TODO_ADD_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "todo_add",
+        "description": "Author a worker task file (todo_worker_NN). Use before delegating a multi-step job.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "One-line task title."},
+                "note": {"type": "string", "description": "Optional detail for the worker."},
+            },
+            "required": ["title"],
+        },
+    },
+}
+
+WORKER_TODO_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "worker_todo_update",
+        "description": "Record progress on a worker task: set its status to doing or done.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "number": {"type": "integer", "description": "Task number (todo_worker_NN)."},
+                "status": {"type": "string", "enum": ["doing", "done"]},
+                "note": {"type": "string", "description": "Optional note on this step."},
+            },
+            "required": ["number", "status"],
+        },
+    },
+}
+
 
 def _now_session():
     return "s" + str(int(time.time()))
@@ -66,9 +105,10 @@ def _now_session():
 
 class Orchestrator(agent_mod.Agent):
     def __init__(self, cwd=None, session=None):
-        # The orchestrator has NO shell: it delegates + reads state, never executes.
-        super().__init__("orchestrator", ORCH_SYSTEM, cwd=cwd, tools=[DELEGATE_SCHEMA, RECALL_SCHEMA])
+        super().__init__("orchestrator", ORCH_SYSTEM, cwd=cwd,
+                         tools=[TODO_ADD_SCHEMA, DELEGATE_SCHEMA, RECALL_SCHEMA])
         self.session = session or _now_session()
+        self.ui = []                     # lines to show the human, incl. worker step events
         db.state_set("current_session", self.session)
 
     def say_user(self, text):
@@ -76,7 +116,6 @@ class Orchestrator(agent_mod.Agent):
         db.log_event(self.session, "user", "message", text)
 
     def turn(self):
-        """Like the base loop, but the `delegate` tool spawns a fresh worker."""
         trace = []
         for _ in range(agent_mod._max_rounds()):
             msg = agent_mod.model.chat(self.messages, tools=self.tools, role=self.name)
@@ -89,15 +128,19 @@ class Orchestrator(agent_mod.Agent):
             if not calls:
                 text = msg.get("content") or ""
                 db.log_event(self.session, "orchestrator", "answer", text)
-                return {"text": text, "trace": trace, "done": True}
+                return {"text": text, "trace": trace, "done": True, "ui": self.ui}
             for call in calls:
                 fn = call.get("function", {})
                 name = fn.get("name")
                 args = agent_mod._parse_args(fn.get("arguments"))
-                if name == "delegate":
+                if name == "todo_add":
+                    n = todo.create(args.get("title", ""), note=args.get("note", ""))
+                    out = {"status": "ok", "result": "created todo_worker_%02d: %s" % (n, args.get("title", ""))}
+                    trace.append({"tool": "todo_add", "number": n})
+                elif name == "delegate":
                     mission = args.get("mission", "")
                     db.log_event(self.session, "orchestrator", "mission", mission)
-                    worker = Worker(self.cwd, self.session)
+                    worker = Worker(self.cwd, self.session, ui=self.ui)
                     res = worker.run_mission(mission)
                     out = {"status": "ok", "result": res["text"] or res.get("raw", "")}
                     trace.append({"tool": "delegate", "mission": mission,
@@ -109,29 +152,29 @@ class Orchestrator(agent_mod.Agent):
                     trace.append({"tool": "recall", "query": args.get("query"), "n": len(events)})
                 else:
                     out = {"status": "fault",
-                           "result": "unknown or forbidden tool: %s (orchestrator can only delegate or recall)" % name}
+                           "result": "unknown or forbidden tool: %s (orchestrator: todo_add/delegate/recall)" % name}
                     trace.append({"tool": name, "out": out})
                 self.messages.append({
                     "role": "tool",
                     "tool_call_id": call.get("id", ""),
                     "content": str(out.get("result", ""))[:4000],
                 })
-        return {"text": "", "trace": trace, "done": False, "bounded": True}
+        return {"text": "", "trace": trace, "done": False, "bounded": True, "ui": self.ui}
 
 
 class Worker(agent_mod.Agent):
-    def __init__(self, cwd=None, session=None):
-        super().__init__("worker", WORKER_SYSTEM, cwd=cwd, tools=[agent_mod.tool.SCHEMA])
+    def __init__(self, cwd=None, session=None, ui=None):
+        super().__init__("worker", WORKER_SYSTEM, cwd=cwd,
+                         tools=[agent_mod.tool.SCHEMA, WORKER_TODO_SCHEMA])
         self.session = session or _now_session()
+        self.ui = ui if ui is not None else []
 
     def run_mission(self, mission):
-        """A worker's whole life: one mission in, one result out. It sees nothing else."""
         self.messages = [{"role": "system", "content": WORKER_SYSTEM}]
         self.say_user(mission)
         return self._turn_logged()
 
     def _turn_logged(self):
-        """Same loop as the base, but every command + output goes to log.db untruncated."""
         trace = []
         for _ in range(agent_mod._max_rounds()):
             msg = agent_mod.model.chat(self.messages, tools=self.tools, role=self.name)
@@ -154,6 +197,9 @@ class Worker(agent_mod.Agent):
                     db.log_event(self.session, "worker", "command", args.get("command", ""))
                     db.log_event(self.session, "worker", "output", out.get("result", ""))
                     trace.append({"tool": name, "args": args, "out": out})
+                elif name == "worker_todo_update":
+                    out = self._todo_update(args)
+                    trace.append({"tool": name, "args": args, "out": out})
                 else:
                     out = {"status": "fault", "result": "unknown tool: " + str(name)}
                     trace.append({"tool": name, "out": out})
@@ -163,6 +209,28 @@ class Worker(agent_mod.Agent):
                     "content": str(out.get("result", ""))[:4000],
                 })
         return {"text": "", "trace": trace, "done": False, "bounded": True}
+
+    def _todo_update(self, args):
+        """Intercepted: the HARNESS moves the task file and pushes a UI line. It never
+        wakes the orchestrator — only the human's UI sees this step."""
+        try:
+            number = int(args.get("number"))
+        except (TypeError, ValueError):
+            return {"status": "fault", "result": "worker_todo_update needs an integer number"}
+        status = args.get("status", "done")
+        note = args.get("note")
+        ok, task = todo.update(number, status=status, note=note)
+        if not ok:
+            return {"status": "fault", "result": "no task todo_worker_%02d" % number}
+        line = todo.notify_line(task)
+        if line:
+            self.ui.append(line)
+            db.log_event(self.session, "worker", "todo", line)
+        extra = ""
+        if todo.batch_finished():
+            extra = " [batch finished]"
+        return {"status": "ok",
+                "result": "todo_worker_%02d -> %s (%s)%s" % (number, status, task.get("title", ""), extra)}
 
 
 def _fmt_events(events):

@@ -1410,6 +1410,6 @@
       if (document.visibilityState === 'visible') call('ping');
     }, 20000);
   } else {
-    el.statusLine.textContent = 'Aperçu hors application';
+    // hors application (aperçu navigateur) : on n'affiche rien, l'app native a le pont
   }
 })();

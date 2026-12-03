@@ -1,0 +1,19 @@
+id: "J03"
+project: "rav8"
+path: "/mnt/hermes_workspace/home/RA_V8"
+tags: ["rav8", "ra-v8", "graph", "proc", "alpine"]
+
+RULES:
+  enabled: true
+  writable_workspace: "work/"
+  skillset:                  # the skills this project unlocks, nothing else
+    1: "search-code"
+    2: "edit-file"
+    3: "git"
+    4: "read-log"
+    5: "manage-processes"
+    6: "computer-debug"
+
+SUMMARY:
+  101: "RA V8: complete artificial intelligence, from perception to reasoning — repo /mnt/hermes_workspace/home/RA_V8."
+  102: "Canon = AGENTS.md. Specs 00-18 = MOUSSA's (sole source); 19-23 = measurements. C engine in VM/."

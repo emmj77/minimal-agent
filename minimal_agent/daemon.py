@@ -1,0 +1,84 @@
+"""Watcher daemon: keeps the orchestrator alive.
+
+Loops forever and reacts to events (no external scheduler):
+  - inbox.txt has a user message  -> wake the orchestrator now (never miss a human);
+  - a worker reported             -> wake it (handled inside the session pump);
+  - a todo is active but unfinished -> wake it to finish (anti-block: an agent can answer
+    a final message and then stall with a todo still open);
+  - idle for `daemon.idle_hours`  -> wake the orchestrator to ADVANCE a project (round-robin
+    over projects/, injecting project.yml + project.md + bigtodo.md).
+
+State lives on disk (todos, memory.md, log.db, ui.json), so each event runs a fresh tour.
+Run:  python3 -m minimal_agent.daemon
+"""
+import time
+
+from . import config, projects, rerank, todo, ui
+from .session import Session
+
+
+def _sleep(seconds):
+    time.sleep(max(0.2, seconds))
+
+
+def _run_turn(text=None, effort=None):
+    """One tour: optionally seeded with a user message, then pump until idle."""
+    level = effort or (rerank.effort_of(text) if text else "medium")
+    s = Session(effort=level, task=text or "advance")
+    if text:
+        s.user_says(text)
+    try:
+        s.run_until_idle()
+    finally:
+        s.close()
+
+
+def _pending_user():
+    return ui.pop_inbox()
+
+
+def _todo_unfinished():
+    """Any active todo file left unfinished (anti-block trigger)."""
+    return bool(todo.workers_with_tasks())
+
+
+def run():
+    idle_hours = float(config.get("daemon", "idle_hours", 1))
+    poll = float(config.get("daemon", "inbox_poll", 1.5))
+    last_active = time.time()
+    last_project = None
+    # light startup: announce, do NOT explore (keep the first tour cheap)
+    _run_turn("Tu es en veille. Réponds juste 'prêt' en une ligne.", effort="none")
+    last_active = time.time()
+
+    while True:
+        # 1. human messages from the applet -> always wake immediately
+        msgs = _pending_user()
+        if msgs:
+            for m in msgs:
+                _run_turn(m)
+            last_active = time.time()
+            continue
+
+        # 2. anti-block: an unfinished todo -> wake to finish it (bounded, then back off)
+        if _todo_unfinished():
+            _run_turn("Une tâche reste ouverte: termine-la.", effort="low")
+            last_active = time.time()
+            _sleep(60)          # don't hammer a stuck todo; retry after a minute
+            continue
+
+        # 3. idle for idle_hours -> advance a project (round-robin)
+        if time.time() - last_active >= idle_hours * 3600:
+            slug = projects.pick_project(rotate_from=last_project)
+            if slug:
+                last_project = slug
+                ctx = projects.context_block(slug)
+                _run_turn("Avance sur le projet %s. Contexte:\n%s" % (slug, ctx), effort="medium")
+            last_active = time.time()
+            continue
+
+        _sleep(poll)
+
+
+if __name__ == "__main__":
+    run()

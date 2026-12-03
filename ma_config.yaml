@@ -115,6 +115,13 @@ ui:
   path: "state/ui.json"                  # shared state the Cinnamon applet polls
   inbox: "state/inbox.txt"               # applet -> harness: one user message per line
 
+projects:
+  dir: "projects"                        # projects/<slug>/{project.yml,project.md,bigtodo.md}
+
+daemon:
+  idle_hours: 1                          # if idle, wake the orchestrator every N hours to advance a project
+  inbox_poll: 1.5                        # seconds between inbox/worker checks
+
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:
   orchestrator: |

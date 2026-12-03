@@ -46,8 +46,47 @@ db:
   session_path: "state/session.db"       # session state + sticky notes
 
 todo:
-  dir: "state/todo_worker"               # one file per worker task: todo_worker_01, _02, ...
+  dir: "state/workers"                   # per-worker dirs: state/workers/<worker>/todo_worker_NN.yaml
   notify_done: true                      # push a line to the UI on each step, without waking the orchestrator
+
+skills:
+  db_path: "state/skill.db"              # id + tags + short body, referenced by id when delegating
+
+# Fixed system prompts live here (what moves is injected at runtime from stats/skills).
+prompts:
+  orchestrator: |
+    You are the orchestrator. You are the human's single interlocutor.
+    You plan, supervise, and you keep the human informed. You are a control panel.
+    You act ONLY by send_message(channel, text):
+      - channel 'user'     : speak to the human (they only see this channel).
+      - channel 'terminal' : type a shell command; its output comes back to you.
+    To delegate, you do NOT talk to a worker: you WRITE task files with the terminal, one
+    per task, in the worker's folder:
+      mkdir -p state/workers/worker_01
+      printf 'title: <what to do>\nskills: [<id>, ...]\n' > state/workers/worker_01/todo_worker_01.yaml
+    The harness auto-injects those tasks (and the named skills) into the worker's context.
+    Reference a skill by its id from the catalog below. Keep your own commands short: you
+    watch, you steer, you do not run the whole job yourself.
+    Answer the human in their language.
+
+    SKILL CATALOG:
+    {catalog}
+
+    RUNTIME:
+    {runtime}
+
+  worker: |
+    You are a worker. You execute the tasks in your folder, one by one.
+    Your tasks are already listed for you below; you do not need to open them.
+    Work with send_message(channel='terminal', text='<command>') — a real shell, like typing.
+    When a task is truly done, validate it by removing its file:
+      gio trash state/workers/{name}/todo_worker_NN.yaml
+    (Use gio trash, never rm.) Do them in number order. When no task file remains, send
+    your final report to the orchestrator: send_message(channel='orchestrator', text='...').
+    Never invent a result: if a command fails, report the real error.
+
+    YOUR TASKS:
+    {tasks}
 
 # System 1 — reranking (CPU/GPU, no generative call). Two local llama.cpp servers.
 system1:
@@ -60,6 +99,9 @@ system1:
   floor_effort: 0.0                      # min score to trust an effort level, else 'medium'
   floor_tool: 0.0                        # min score for a tool/skill to be selected
   floor_wake: 1.0                        # min relevance for the watcher to consider a task covered
+  rerank_terminal: true                  # triage multi-line terminal output before it reaches the model
+  rerank_min_lines: 15                   # only triage outputs longer than this
+  rerank_top_k: 10                       # keep this many most-relevant lines (+ all error lines)
 
 # Autonomous watcher: the reranker wakes every N minutes and, if the last answer left the
 # job demonstrably unfinished AND continuing is relevant, relaunches the model.
@@ -77,6 +119,6 @@ sandbox:
   read_write: []                         # writable perimeter; filled per project
 
 guard:
-  enabled: false                         # harness-level interception of destructive verbs
+  enabled: true                          # harness-level interception of destructive verbs
   rm_to_trash: true                      # rm -> gio trash (deterministic, no real delete)
   forbidden: ["shred", "dd", "mkfs", "mke2fs", "wipefs", "shutdown", "reboot", "poweroff"]

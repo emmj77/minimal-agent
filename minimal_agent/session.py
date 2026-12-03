@@ -1,113 +1,118 @@
-"""Session: the scheduler that owns the agents and routes messages until things go quiet.
+"""Session: the scheduler and the single event loop.
 
-This is the event loop the whole design hangs on:
-  - the human posts to 'user' -> wakes the orchestrator;
-  - the orchestrator emits send_message; if the target is 'worker_XX', the session
-    creates that worker (once) and wakes it with the mission as its incoming message;
-  - a worker types at the terminal and reports to 'orchestrator', which wakes it again;
-  - we keep pumping while any agent still has a pending message, bounded so a runaway
-    pair cannot spin forever.
+  - the human posts -> the orchestrator wakes;
+  - the orchestrator writes task files with the terminal under state/workers/<worker>/;
+  - after it acts, the session SCANS those folders: every worker that has task files and
+    is not running yet is created (its tasks + skills injected into its system prompt) and
+    woken;
+  - a worker works via the terminal, validates tasks (gio trash), then reports to
+    'orchestrator' -> the orchestrator wakes again;
+  - we pump until every inbox is quiet (bounded).
 
-No fixed turn count, no synchronous delegate: purely message-driven. `run_until_idle`
-returns the list of human-facing lines produced (what the applet/overlay shows).
+No 'delegate' message, no synchronous call: the todo folder IS the delegation channel.
 """
+import os
 import time
 
 from . import bus as busmod
-from . import runtime
+from . import config, todo
 from . import roles
 
 BUS = busmod.BUS
 
 
+def _workers_root():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    d = config.get("todo", "dir", "state/workers")
+    if not os.path.isabs(d):
+        d = os.path.join(root, d)
+    return d
+
+
+def _worker_dirs_with_tasks():
+    """Worker names that have at least one todo file on disk."""
+    root = _workers_root()
+    names = []
+    if not os.path.isdir(root):
+        return names
+    for name in os.listdir(root):
+        wdir = os.path.join(root, name)
+        if os.path.isdir(wdir) and any(f.startswith("todo_worker_") for f in os.listdir(wdir)):
+            names.append(name)
+    return names
+
+
 class Session:
-    def __init__(self, cwd=None, max_pumps=200):
+    def __init__(self, cwd=None, max_pumps=300):
         self.cwd = cwd
         self.session_id = "s" + str(int(time.time()))
         self.max_pumps = max_pumps
         self.orchestrator = roles.make_orchestrator(cwd=cwd, session=self.session_id)
         self.workers = {}                  # name -> runtime.Agent
-        self.user_lines = []               # everything said to the human, in order
+        self.user_lines = []
         self._drain_user()
 
-    # ── human input ──
     def user_says(self, text):
         BUS.send("orchestrator", busmod.USER, text)
         return self
 
     def _drain_user(self):
-        """Move any messages sitting in the 'user' inbox into user_lines."""
         while True:
             m = BUS.poll(busmod.USER)
             if m is None:
                 break
             self.user_lines.append({"from": m.sender, "text": m.text})
 
-    # ── the pump ──
     def run_until_idle(self):
-        """Process messages until every inbox is empty (or we hit max_pumps)."""
         pumps = 0
         while pumps < self.max_pumps:
             pumps += 1
-            progressed = False
-
-            # orchestrator first (it drives)
-            if BUS.pending("orchestrator"):
-                m = BUS.receive("orchestrator", timeout=0)
-                if m is not None:
-                    progressed = True
-                    self._wake_agent(self.orchestrator, m)
-
-            # then every existing worker
-            for name, agent in list(self.workers.items()):
-                if BUS.pending(name):
-                    m = BUS.receive(name, timeout=0)
-                    if m is not None:
-                        progressed = True
-                        self._wake_agent(agent, m)
-
+            # 1) a worker appeared on disk? launch it
+            launched = self._spawn_workers_from_disk()
+            # 2) deliver all pending messages
+            delivered = self._pump_once()
             self._drain_user()
-            if not progressed:
-                # nothing pending anywhere -> quiet
-                if not self._any_pending():
-                    break
+            # 3) stop when nothing was launched, nothing delivered, nothing pending
+            if not launched and not delivered and not self._any_pending():
+                break
         self._drain_user()
         return self.user_lines
+
+    def _pump_once(self):
+        """Deliver one message to each agent that has one pending. Returns True if any."""
+        did = False
+        if BUS.pending("orchestrator"):
+            m = BUS.receive("orchestrator", timeout=0)
+            if m is not None:
+                did = True
+                self.orchestrator.wake(incoming_text=m.text, sender=m.sender)
+                self._drain_user()
+        for name, agent in list(self.workers.items()):
+            if BUS.pending(name):
+                m = BUS.receive(name, timeout=0)
+                if m is not None:
+                    did = True
+                    agent.wake(incoming_text=m.text, sender=m.sender)
+                    self._drain_user()
+        return did
+
+    def _spawn_workers_from_disk(self):
+        """Create+wake any worker that has task files but no live agent. Returns True if
+        it launched at least one."""
+        launched = False
+        for name in _worker_dirs_with_tasks():
+            if name in self.workers:
+                continue
+            self.workers[name] = roles.make_worker(name, cwd=self.cwd, session=self.session_id)
+            launched = True
+            # wake it right now with a synthetic kick (tasks are in its system prompt)
+            self.workers[name].wake(incoming_text="Commence tes taches.", sender="orchestrator")
+        return launched
 
     def _any_pending(self):
         if BUS.pending("orchestrator"):
             return True
         return any(BUS.pending(n) for n in self.workers)
-
-    def _wake_agent(self, agent, msg):
-        # ensure the sender exists as a peer (a worker must be created before it can answer)
-        if msg.sender.startswith("worker_") and msg.sender not in self.workers:
-            self.workers[msg.sender] = roles.make_worker(msg.sender, cwd=self.cwd,
-                                                         session=self.session_id)
-        res = agent.wake(incoming_text=msg.text, sender=msg.sender)
-        # if the orchestrator delegated to a new worker, spawn it (its inbox has the mission)
-        for m in self._pending_senders():
-            if m.startswith("worker_") and m not in self.workers:
-                self.workers[m] = roles.make_worker(m, cwd=self.cwd, session=self.session_id)
-        return res
-
-    def _pending_senders(self):
-        """Channel names that have a pending message but no agent yet."""
-        return [n for n in self._all_pending_channels()
-                if n.startswith("worker_") and n not in self.workers]
-
-    def _all_pending_channels(self):
-        names = set()
-        if BUS.pending("orchestrator"):
-            names.add("orchestrator")
-        for name in self.workers:
-            if BUS.pending(name):
-                names.add(name)
-        # discover newly-targeted worker_XX that only exist as inboxes
-        for ch, q in list(BUS._inboxes.items()):
-            if ch.startswith("worker_") and q.qsize() and ch not in self.workers:
-                names.add(ch)
-        return names
 
     def close(self):
         from . import shell

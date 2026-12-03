@@ -14,7 +14,7 @@ No timer, no fixed multi-round palace: a hard cap bounds one wake's work.
 """
 import time
 
-from . import config, db, model, shell, stats, todo
+from . import config, db, model, rerank, shell, stats, todo
 from . import bus as busmod
 from . import tool
 
@@ -107,17 +107,18 @@ class Agent:
         if channel == busmod.TERMINAL:
             term = shell.terminal(self.cwd)
             res = term.type(text)
-            self.last_terminal = res["output"]
-            db.log_event(self.session, self.name, "terminal", text + "\n=> " + res["output"][:500])
+            out_text = res["output"]
+            # the reranker triages multi-line output before it reaches the model
+            filtered, kept, total = rerank.filter_output(text, out_text)
+            self.last_terminal = out_text
+            db.log_event(self.session, self.name, "terminal", text + "\n=> " + out_text[:500])
             if self.name == "orchestrator":
                 stats.orch_message(text, "terminal")
             else:
                 stats.worker_step(self.name, "terminal", text[:60])
-            # The terminal output is the TOOL RESULT of this call — returned synchronously
-            # below via `out['result']`. We do NOT re-post it to our own inbox: that would
-            # re-wake us on our own output and loop. (Async/long commands can add a real
-            # wake later; a quick command is simply its result.)
-            return {"status": "ok", "result": res["output"], "exit": res["exit"]}
+            # terminal output is the synchronous TOOL RESULT (no self re-wake loop).
+            return {"status": "ok", "result": filtered, "exit": res["exit"],
+                    "filtered": kept, "total": total}
 
         if channel == busmod.USER:
             BUS.send(busmod.USER, self.name, text)

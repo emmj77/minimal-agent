@@ -24,8 +24,6 @@ def _settings():
     return {
         "rerank_url": str(config.get("system1", "rerank_url", "")).rstrip("/"),
         "rerank_model": config.get("system1", "rerank_model", ""),
-        "embed_url": str(config.get("system1", "embed_url", "")).rstrip("/"),
-        "embed_model": config.get("system1", "embed_model", ""),
         "timeout": config.get("system1", "timeout", 30),
     }
 
@@ -53,19 +51,6 @@ def rerank(query, documents):
         return []
 
 
-def embed(text):
-    """Return the embedding vector, or None if unavailable."""
-    s = _settings()
-    if not s["embed_url"]:
-        return None
-    try:
-        out = _post(s["embed_url"] + "/embeddings",
-                    {"model": s["embed_model"], "input": text}, s["timeout"])
-        return out["data"][0]["embedding"]
-    except Exception:
-        return None
-
-
 # ── the schema DB ─────────────────────────────────────────────────────────────
 def _db_path():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -80,8 +65,7 @@ def _conn():
     c = sqlite3.connect(_db_path())
     c.execute("CREATE TABLE IF NOT EXISTS items ("
               " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-              " kind TEXT NOT NULL, ref TEXT NOT NULL, text TEXT NOT NULL,"
-              " embedding TEXT)")
+              " kind TEXT NOT NULL, ref TEXT NOT NULL, text TEXT NOT NULL)")
     c.commit()
     return c
 
@@ -151,3 +135,35 @@ def is_relevant(query, doc, floor=None):
     if not ranked:
         return None                     # unknown (reranker down) — caller decides
     return ranked[0][1] >= floor
+
+
+# ── terminal return filter (the reranker triages command output) ──────────────
+ERROR_HINTS = ("error", "erreur", "denied", "refusé", "refused", "not found",
+               "no such", "cannot", "impossible", "failed", "échec", "traceback",
+               "permission", "fatal", "panic", "warning", "avertissement")
+
+
+def filter_output(command, output):
+    """Triage a multi-line command output before it reaches the model.
+
+    If the output has more than `min_lines` lines, rerank each line against the command
+    and keep the top-K most relevant, ALWAYS keeping error-looking lines. Returns
+    (text, kept, total). If reranking is off/unavailable or the output is short, returns
+    it unchanged (kept == total)."""
+    if not config.get("system1", "rerank_terminal", False):
+        return output, 0, 0
+    lines = [ln for ln in output.splitlines() if ln.strip()]
+    min_lines = int(config.get("system1", "rerank_min_lines", 15))
+    if len(lines) <= min_lines:
+        return output, len(lines), len(lines)
+    top_k = int(config.get("system1", "rerank_top_k", 10))
+    ranked = rerank(command, lines)
+    if not ranked:
+        return output, len(lines), len(lines)       # reranker down: pass through
+    keep_idx = {i for i, _ in ranked[:top_k]}
+    err_idx = {i for i, ln in enumerate(lines) if any(h in ln.lower() for h in ERROR_HINTS)}
+    keep_idx |= err_idx
+    kept_lines = [lines[i] for i in sorted(keep_idx)]
+    note = "\n[... %d/%d lignes gardées (rerank top-%d + erreurs)]" % (
+        len(kept_lines), len(lines), top_k)
+    return "\n".join(kept_lines) + note, len(kept_lines), len(lines)

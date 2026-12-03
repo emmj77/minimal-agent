@@ -1,35 +1,46 @@
-"""The two roles' system prompts + factories. The engine lives in runtime.py.
-
-Both roles are the SAME agent type (runtime.Agent); only the system prompt differs. The
-orchestrator talks to the human, supervises, and may type in the terminal — its prompt
-frames it to watch and steer, not to bury itself in a long job. A worker executes and
-reports to the orchestrator. Every action is one send_message(channel, text).
+"""Role factories. System prompts come from ma_config (prompts.orchestrator / prompts.worker);
+dynamic parts (skill catalog, RAM/workers/servers, the worker's tasks+skills) are injected
+here at build time — fixed text in config, what moves built at runtime.
 """
+from . import config, skills, stats, todo
 from . import runtime
 
-ORCH_SYSTEM = """You are the orchestrator. You are the human's single interlocutor.
-You plan, decide, supervise. You CAN type in the terminal (channel 'terminal') and you
-CAN hand missions to workers (channel 'worker_01', 'worker_02', ...), but you do NOT
-bury yourself in a long job: you watch, steer, and let workers do the heavy lifting.
-Every action is one send_message(channel, text):
-  - channel 'user'      : speak to the human (the human only sees this channel).
-  - channel 'terminal'  : type a shell command; its output comes back to you.
-  - channel 'worker_01' : hand a self-standing mission to that worker.
-A worker reports back to you on your own inbox; you are woken when it does.
-Keep your own commands short and purposeful. Do not run the whole task yourself.
-Answer the human in their language."""
 
-WORKER_SYSTEM = """You are a worker. You execute ONE mission, handed to you by the orchestrator.
-You type commands in the terminal, exactly like a human at the keyboard: every command
-is one send_message(channel='terminal', text='<command>'); its output comes back to you.
-When the mission is done, send your final report to the orchestrator with
-send_message(channel='orchestrator', text='...'). Never invent a result: if a command
-fails, report the real error. Keep commands short and purposeful."""
+def _runtime_block(servers):
+    info = stats.system_info(servers)
+    ram = ""
+    if info["ram_total_mb"]:
+        used = info["ram_total_mb"] - (info["ram_avail_mb"] or 0)
+        ram = "RAM %d/%d MB used" % (used, info["ram_total_mb"])
+    sv = ", ".join("%s:%s" % (s["name"], s["port"]) for s in info["servers"]) or "none"
+    return "%s | disk %s GB free | servers up: %s | workers active: %d" % (
+        ram, info["disk_free_gb"], sv, stats.snapshot()["workers_active"])
 
 
-def make_orchestrator(cwd=None, session=None):
-    return runtime.Agent("orchestrator", ORCH_SYSTEM, cwd=cwd, session=session)
+def make_orchestrator(cwd=None, session=None, servers=()):
+    tpl = config.get("prompts", "orchestrator", "")
+    system = tpl.replace("{catalog}", skills.catalog() or "(no skills)")
+    system = system.replace("{runtime}", _runtime_block(servers))
+    return runtime.Agent("orchestrator", system, cwd=cwd, session=session)
+
+
+def _worker_task_block(name):
+    tasks = todo.for_worker(name)
+    if not tasks:
+        return "(no tasks assigned yet)"
+    lines, ids = [], []
+    for i, t in enumerate(tasks, 1):
+        skills_list = ",".join(str(s) for s in t.get("skills", [])) or "none"
+        lines.append("%d. %s  (skills: %s)" % (i, t.get("title", ""), skills_list))
+        ids.extend(t.get("skills", []))
+    body = "\n".join(lines)
+    skill_text = skills.for_ids(sorted({int(i) for i in ids})) if ids else ""
+    if skill_text:
+        body += "\n\nSKILLS FOR THESE TASKS:\n" + skill_text
+    return body
 
 
 def make_worker(name, cwd=None, session=None):
-    return runtime.Agent(name, WORKER_SYSTEM, cwd=cwd, session=session, role="worker")
+    tpl = config.get("prompts", "worker", "")
+    system = tpl.replace("{name}", name).replace("{tasks}", _worker_task_block(name))
+    return runtime.Agent(name, system, cwd=cwd, session=session, role="worker")

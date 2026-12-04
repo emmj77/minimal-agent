@@ -121,10 +121,10 @@ def _enrich(t):
 
 
 def _feed_row(t):
-    """One terminal-feed entry: agent, command, time, and derived tool meta."""
+    """One terminal-feed entry: agent, command, time, done flag, and derived tool meta."""
     m = _enrich(t)
     return {"kind": t.get("agent", ""), "text": t.get("command", ""),
-            "ts": t.get("ts", 0), "dur": t.get("dur"),
+            "ts": t.get("ts", 0), "dur": t.get("dur"), "done": t.get("done", True),
             "tool": m["tool"], "emoji": m["emoji"], "file": m["file"]}
 
 

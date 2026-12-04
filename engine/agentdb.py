@@ -35,6 +35,12 @@ _SCHEMA = (
     " ts REAL, role TEXT, provider TEXT, model TEXT,"
     " prompt_tokens INTEGER, completion_tokens INTEGER, total_tokens INTEGER,"
     " cached_tokens INTEGER DEFAULT 0)",
+    "CREATE TABLE IF NOT EXISTS tunnels ("
+    " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+    " name TEXT UNIQUE, title TEXT, description TEXT, tags TEXT, steps_json TEXT,"
+    " created_at REAL, updated_at REAL)",
+    "CREATE TABLE IF NOT EXISTS tunnel_state ("
+    " worker TEXT PRIMARY KEY, tunnel TEXT, at INTEGER, updated_at REAL)",
 )
 
 
@@ -80,6 +86,65 @@ def skills_for_ids(ids):
     q = "SELECT id, title, body FROM skills WHERE id IN (%s) ORDER BY id" % ",".join("?" * len(ids))
     rows = conn().execute(q, ids).fetchall()
     return [{"id": r[0], "title": r[1], "body": r[2]} for r in rows]
+
+
+# ── tunnels (deterministic skill flows; definition here, live step in tunnel_state) ──
+def tunnel_put(name, title, description, tags, steps_json):
+    """Insert or update a tunnel definition by name. steps_json = json.dumps({n: {text,tools,close}})."""
+    now = time.time()
+    c = conn()
+    c.execute("INSERT INTO tunnels (name, title, description, tags, steps_json, created_at, updated_at)"
+              " VALUES (?,?,?,?,?,?,?)"
+              " ON CONFLICT(name) DO UPDATE SET title=excluded.title, description=excluded.description,"
+              " tags=excluded.tags, steps_json=excluded.steps_json, updated_at=excluded.updated_at",
+              (str(name), str(title), str(description), str(tags), str(steps_json), now, now))
+    c.commit()
+    return name
+
+
+def tunnels_all():
+    rows = conn().execute(
+        "SELECT id, name, title, description, tags, steps_json FROM tunnels ORDER BY id").fetchall()
+    return [{"id": r[0], "name": r[1], "title": r[2], "description": r[3],
+             "tags": r[4], "steps_json": r[5]} for r in rows]
+
+
+def tunnel_get(name):
+    r = conn().execute(
+        "SELECT id, name, title, description, tags, steps_json FROM tunnels WHERE name=?",
+        (str(name),)).fetchone()
+    if not r:
+        return None
+    return {"id": r[0], "name": r[1], "title": r[2], "description": r[3],
+            "tags": r[4], "steps_json": r[5]}
+
+
+def tunnel_delete(name):
+    c = conn()
+    c.execute("DELETE FROM tunnels WHERE name=?", (str(name),))
+    c.commit()
+
+
+def tunnel_state_set(worker, tunnel, at):
+    now = time.time()
+    c = conn()
+    c.execute("INSERT INTO tunnel_state (worker, tunnel, at, updated_at) VALUES (?,?,?,?)"
+              " ON CONFLICT(worker) DO UPDATE SET tunnel=excluded.tunnel, at=excluded.at,"
+              " updated_at=excluded.updated_at",
+              (str(worker), str(tunnel), int(at), now))
+    c.commit()
+
+
+def tunnel_state_get(worker):
+    r = conn().execute(
+        "SELECT tunnel, at FROM tunnel_state WHERE worker=?", (str(worker),)).fetchone()
+    return {"tunnel": r[0], "at": r[1]} if r else None
+
+
+def tunnel_state_clear(worker):
+    c = conn()
+    c.execute("DELETE FROM tunnel_state WHERE worker=?", (str(worker),))
+    c.commit()
 
 
 # ── projects ──

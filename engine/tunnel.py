@@ -1,0 +1,137 @@
+"""Tunnels — deterministic skill flows: a tiny state machine where each step offers ONLY its own
+tools and only opens the next step when the proof is present in the tool result.
+
+Definitions live in agent.db (table `tunnels`, like `skills`); the LIVE step of a running worker
+lives in `tunnel_state` (worker -> tunnel -> at). No separate YAML convention.
+
+    tunnels:        name, title, description, tags, steps_json = {n: {text, tools[], close[]}}
+    tunnel_state:   worker, tunnel, at
+
+A step advances only when: the tool belongs to the step, the tool result has status ok, and every
+`close` word is present in the result text. Otherwise the tunnel refuses and stays put. The LLM
+only picks what to run — the tunnel decides what is legal and what counts as done, at 0 token.
+"""
+import json
+import re
+
+from . import agentdb
+
+
+def _steps_from_json(steps_json):
+    try:
+        raw = json.loads(steps_json or "{}")
+    except Exception:
+        return {}
+    return {int(k): v for k, v in raw.items() if str(k).isdigit() and isinstance(v, dict)}
+
+
+def _words(value):
+    if isinstance(value, (list, tuple)):
+        return [str(w).strip() for w in value if str(w).strip()]
+    return [w.strip() for w in str(value or "").replace(",", " ").split() if w.strip()]
+
+
+def define(name, title, description, tags, steps):
+    """Create/overwrite a tunnel. `steps` = {n: {text, tools:[], close:[]}}."""
+    ordered = {str(int(n)): {
+        "text": str(v.get("text", "")).strip(),
+        "tools": _words(v.get("tools")),
+        "close": _words(v.get("close")),
+    } for n, v in steps.items()}
+    return agentdb.tunnel_put(name, title, description, tags, json.dumps(ordered, ensure_ascii=False))
+
+
+def get(name):
+    """The tunnel definition dict (with parsed steps), or None."""
+    row = agentdb.tunnel_get(name)
+    if not row:
+        return None
+    return {"name": row["name"], "title": row["title"], "description": row["description"],
+            "tags": row["tags"], "steps": _steps_from_json(row["steps_json"])}
+
+
+def all_tunnels():
+    out = []
+    for row in agentdb.tunnels_all():
+        out.append({"name": row["name"], "title": row["title"], "description": row["description"],
+                    "tags": row["tags"], "steps": _steps_from_json(row["steps_json"])})
+    return out
+
+
+def start(worker, name):
+    """Bind a worker to a tunnel, at its first step. Returns the state dict."""
+    tdef = get(name)
+    if not tdef or not tdef["steps"]:
+        return {"at": None, "done": True}
+    first = min(tdef["steps"])
+    agentdb.tunnel_state_set(worker, name, first)
+    return _state(worker)
+
+
+def reset(worker):
+    st = agentdb.tunnel_state_get(worker)
+    if not st:
+        return {}
+    return start(worker, st["tunnel"])
+
+
+def _state(worker):
+    """{tunnel, at, step_no, text, tools, close, done} for a worker's live tunnel."""
+    st = agentdb.tunnel_state_get(worker)
+    if not st:
+        return {"tunnel": None, "at": None, "done": True, "tools": [], "close": [], "text": ""}
+    tdef = get(st["tunnel"])
+    steps = (tdef or {}).get("steps") or {}
+    at = st["at"]
+    if at is None or at not in steps:
+        return {"tunnel": st["tunnel"], "at": "done", "done": True, "tools": [], "close": [], "text": ""}
+    s = steps[at]
+    return {"tunnel": st["tunnel"], "at": at, "step_no": at, "text": s.get("text", ""),
+            "tools": _words(s.get("tools")), "close": _words(s.get("close")), "done": False}
+
+
+def state(worker):
+    return _state(worker)
+
+
+def toolset(worker):
+    """The ONLY tools the worker's current step allows — [] when done/none."""
+    return _state(worker)["tools"]
+
+
+def close(worker, tool, shape):
+    """Try to close the current step on its proof. `shape` = {"status":..., "result":...}.
+    Returns {"ok": True, "at": <next step or 'done'>} or {"ok": False, "refused": <reason>}."""
+    st = _state(worker)
+    if st["done"] or st["at"] in (None, "done"):
+        return {"ok": False, "refused": "tunnel_done"}
+    tdef = get(st["tunnel"])
+    steps = (tdef or {}).get("steps") or {}
+    step_no = st["step_no"]
+    tool = str(tool)
+    if st["tools"] and tool not in st["tools"]:
+        return {"ok": False, "refused": "tool_not_of_step:%s@%s" % (tool, step_no)}
+    if str((shape or {}).get("status", "ok")) not in ("ok", "success"):
+        return {"ok": False, "refused": "proof_not_ok:%s" % step_no}
+    result = str((shape or {}).get("result", ""))
+    missed = [w for w in st["close"] if not re.search(re.escape(w), result, re.I)]
+    if missed:
+        return {"ok": False, "refused": "proof_missing:%s:%s" % (step_no, missed[0])}
+    after = [n for n in steps if n > step_no]
+    nxt = min(after) if after else None
+    agentdb.tunnel_state_set(worker, st["tunnel"], nxt if nxt is not None else -1)
+    return {"ok": True, "at": str(nxt) if nxt is not None else "done", "done": nxt is None}
+
+
+def block(worker):
+    """Compact human-readable status for the prompt (the model's compass), or ''."""
+    st = _state(worker)
+    if st["done"] or not st.get("step_no"):
+        return ""
+    lines = ["TUNNEL %s — step %s%s" % (st["tunnel"], st["step_no"],
+                                        ": " + st["text"] if st["text"] else "")]
+    if st["tools"]:
+        lines.append("  allowed tools (ONLY these): " + ", ".join(st["tools"]))
+    if st["close"]:
+        lines.append("  step closes only when the result contains: " + ", ".join(st["close"]))
+    return "\n".join(lines)

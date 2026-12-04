@@ -294,6 +294,20 @@ def _engine_take(alias):
     return {"ok": True, "alias": alias}
 
 
+def _tts_synth(text):
+    """Synthesise speech via the ma-tts service (:8092) and return the wav basename ('' if
+    it produced nothing). The service answers the contract line 'speech : /path/x.wav'."""
+    import urllib.request
+    port = int(config.get("voice", "tts_port", 8092))
+    body = json.dumps({"text": str(text)}).encode("utf-8")
+    req = urllib.request.Request("http://127.0.0.1:%d/voice_text" % port, data=body,
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=60) as r:
+        ans = r.read().decode("utf-8", "replace")
+    path = ans.split(":", 1)[1].strip() if ":" in ans else ""
+    return os.path.basename(path) if path else ""
+
+
 def _gesture(gesture, args):
     g = (gesture or "").strip()
     args = args or {}
@@ -324,8 +338,20 @@ def _gesture(gesture, args):
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}
-    if g in ("voice_hear", "voice_say"):
-        return {"ok": False, "text": "", "error": "le pipeline sonore n'est pas encore branché"}
+    if g == "voice_hear":
+        return {"ok": False, "text": "", "error": "voice_hear non branché"}
+    if g == "voice_say":
+        text = str(args.get("text", "")).strip()
+        if not text:
+            return {"ok": False, "text": "", "error": "text vide"}
+        try:
+            name = _tts_synth(text)
+        except Exception as e:
+            return {"ok": False, "text": "", "error": "tts: %s" % e}
+        if not name:
+            return {"ok": False, "text": "", "error": "tts vide"}
+        # the phone parses text as JSON and downloads GET /audio/<name>
+        return {"ok": True, "text": json.dumps({"audio": "/audio/" + name}), "said": text}
     if g == "chat_post":
         return {"ok": False, "text": "chat non branché", "error": "not wired"}
     return {"ok": False, "error": "geste inconnu: %s" % g}
@@ -398,6 +424,11 @@ class _Handler(BaseHTTPRequestHandler):
                 apk = os.path.join(config.root(), "android", "app", "build",
                                    "outputs", "apk", "debug", "app-debug.apk")
                 return self._send_file(apk, "application/vnd.android.package-archive")
+            if u.path.startswith("/audio/"):
+                # the phone downloads the wav Maya's voice produced (voice_say)
+                name = os.path.basename(u.path[len("/audio/"):])
+                audio_dir = config.abspath(config.get("voice", "audio_dir", "state/audio"), "state/audio")
+                return self._send_file(os.path.join(audio_dir, name), "audio/wav")
             if u.path == "/api":
                 if not self._authorized():
                     return self._send(401, {"ok": False, "error": "unauthorized"})

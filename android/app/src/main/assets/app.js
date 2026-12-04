@@ -705,6 +705,8 @@
 
   let lastThreadSig = '';
   let pendingSay = '';
+  let spokenKeys = new Set();   // clés (ts|text) des messages déjà lus sur le tel
+  let adoptSeen = false;        // false au 1er chargement : ne pas lire le backlog
 
   // le fil du poste : /api le donne, le dashboard et le CLI lisent le meme. On ne redessine que s il change.
   function fromDoor(rows) {
@@ -737,6 +739,20 @@
     const sig = fed.length + '|' + tail + '|' + thinks;
     if (sig === lastThreadSig) return;
     lastThreadSig = sig;
+    // Auto-lecture sur le tel : tout NOUVEAU message de Maya (bot) est lu, SAUF si mute.
+    // Le 1er chargement ne lit pas le backlog : on marque seulement comme « déjà vu ».
+    const fresh = [];
+    for (const m of fed) {
+      if (m.role !== 'bot' || !String(m.text || '').trim()) continue;
+      const key = m.ts + '|' + m.text;
+      if (spokenKeys.has(key)) continue;
+      spokenKeys.add(key);
+      if (adoptSeen) fresh.push(m.text);
+    }
+    adoptSeen = true;
+    if (!S.muted && fresh.length) {
+      for (const t of fresh) setTimeout(() => call('speakText', t), 0);
+    }
     msgs = fed.slice(-MAX);
     renderThread();
     scrollBottom(false);   // auto-scroll quand un nouveau message arrive via /api

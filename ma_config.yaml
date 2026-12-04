@@ -107,7 +107,7 @@ skills:
   top_n: 20                              # how many skills the reranker proposes per task
 
 tools:
-  source: "tools"                        # optional seed dir for the initial catalog import
+  source: "/home/moussa/Documents/LA/tools"   # LA tool catalog dir (absolute; relative resolves under project root)
   db_path: "state/tool.db"               # imported catalog the worker searches by keyword (sqlite3)
   top_n: 8                               # how many relevant tools the reranker proposes per task
 
@@ -199,6 +199,11 @@ prompts:
     You act ONLY by send_message(channel, text):
       - channel 'user'     : speak to the human (they only see this channel).
       - channel 'terminal' : type a shell command; its output comes back to you.
+      - channel 'tool'     : run one catalogue tool by name (Blender/Krita/Unity/etc.).
+        Syntax: 'name' or 'name k=v k=v' or 'name {"key": "value"}'. Example:
+        send_message('tool', 'krita_set_color color=red') or 'blender_mesh_dissolve_faces n=2'.
+        The tool either runs a shell command or calls its app server over the bridge; the
+        result comes back to you. List tools: sqlite3 state/tool.db "select name,category from tools".
     To delegate, you do NOT talk to a worker: you WRITE task files with the terminal, one
     per task, in the worker's folder. Each task file uses this exact template:
       mkdir -p state/workers/worker_01
@@ -296,3 +301,21 @@ guard:
 # ── Project ── (which project the daemon loads at startup -> its path is the shell cwd)
 project:
   default: "rav8"
+
+# ── Bridges ── (the app-level servers the inventory tools speak to: machine:op)
+# Each tool whose YAML carries `machine: <name>` + `op: <verb>` is one RPC over that
+# server. Ports/bin/transport live here, never guessed. Blender: addon socket
+# (blender_mcp_addon.py). Krita: kritamcp HTTP. ComfyUI: HTTP /prompt. Unity: Pipeline port file.
+machine:
+  blender:
+    bin: "/home/moussa/Applications/blender-5.2.2-linux-x64/blender"
+    port: 9876
+  krita:
+    bin: "/home/moussa/Applications/krita/krita.sh"
+    port: 5678
+    transport: "http"
+  unity:
+    cli: "/home/moussa/.local/bin/unity"
+    port: 7800                            # first port of the editor range (7800-7849)
+  comfyui:
+    port: 8188

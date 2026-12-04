@@ -19,7 +19,10 @@ SCHEMA = {
     "function": {
         "name": NAME,
         "description": ("Send a message to a channel. 'terminal' types a shell command and "
-                        "returns its output; 'user' talks to the human; 'orchestrator' reports "
+                        "returns its output; 'tool' runs a catalogue tool by name "
+                        "(e.g. 'krita_set_color color=red', 'blender_mesh_dissolve_faces n=2'), "
+                        "either a shell command or an app server call over the bridge; "
+                        "'user' talks to the human; 'orchestrator' reports "
                         "to the orchestrator; 'worker_01'... gives a mission to that worker; "
                         "'gmail' queries the mailbox: text='digest' (unread summary), "
                         "'read <id>', or 'mark <id>' (mark read)."),
@@ -27,9 +30,10 @@ SCHEMA = {
             "type": "object",
             "properties": {
                 "channel": {"type": "string",
-                            "description": "user | orchestrator | worker_XX | terminal | gmail"},
+                            "description": "user | orchestrator | worker_XX | terminal | tool | gmail"},
                 "text": {"type": "string",
                          "description": ("message body, a shell command if channel=terminal, "
+                                         "a tool call 'name k=v' if channel=tool, "
                                          "or a gmail command (digest | read <id> | mark <id>) "
                                          "if channel=gmail")},
             },

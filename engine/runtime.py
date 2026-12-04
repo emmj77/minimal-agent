@@ -158,6 +158,9 @@ class Agent:
         if channel == "gmail":
             return self._gmail_act(text)
 
+        if channel == "tool":
+            return self._tool_act(text)
+
         if channel == busmod.TERMINAL:
             is_worker = (self.role == "worker" or str(self.name).startswith("worker"))
             term = shell.terminal(self.cwd, key=self.name,
@@ -201,6 +204,39 @@ class Agent:
         if self.name != "orchestrator":         # surface worker <-> worker in the UI
             ui.add_message(self.name + "→" + channel, text, kind="worker_report")
         return {"status": "ok", "result": "delivered to " + channel}
+
+    # ── tool channel: run one catalogue tool by name (shell COMMAND or machine:op bridge) ──
+    def _tool_act(self, text):
+        """The orchestrator runs an inventory tool. Syntax: 'name' or 'name {json}' or 'name k=v k=v'."""
+        from . import toolrun as _tr
+        import json as _json
+        raw = (text or "").strip()
+        if not raw:
+            return {"status": "fault", "result": "tool: missing tool name"}
+        # name = first token; args = the rest, either JSON or key=value pairs
+        parts = raw.split(None, 1)
+        name = parts[0]
+        rest = parts[1].strip() if len(parts) > 1 else ""
+        args = {}
+        if rest:
+            if rest.startswith("{"):
+                try:
+                    args = _json.loads(rest)
+                except ValueError:
+                    return {"status": "fault", "result": "tool: arguments are not valid JSON"}
+            else:
+                for pair in rest.split():
+                    k, _, v = pair.partition("=")
+                    if k:
+                        args[k] = v
+        res = _tr.toolrun(name, args, cwd=self.cwd)
+        shown = (res.get("result") or res.get("why") or "")[:800]
+        ui.add_tool_call(self.name, "tool:" + name, shown)
+        db.log_event(self.session, self.name, "tool:" + name,
+                     ("ok" if res.get("ok") else "fail") + " " + shown)
+        return {"status": "ok" if res.get("ok") else "fault",
+                "result": res.get("result") or res.get("why") or "",
+                "tool": name, "args": args}
 
     # ── gmail channel (orchestrator tool) ──
     def _gmail_act(self, text):

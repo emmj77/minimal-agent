@@ -200,17 +200,54 @@ ERROR_HINTS = ("error", "erreur", "denied", "refusé", "refused", "not found",
                "permission", "fatal", "panic", "warning", "avertissement")
 
 
+def _jq_compact(output):
+    """Deterministic pre-pass BEFORE the reranker (0 token, unlike any model call).
+
+    If the whole output parses as JSON, re-emit it compact (jq -c when available, else
+    json.dumps). This strips indentation/pretty whitespace — a small but free win — and
+    hands the reranker a dense one-line form. NEVER filters data itself: targeted field
+    selection needs per-command knowledge, so we only shrink the representation, never drop
+    real content. Returns the compacted text (or the input unchanged when it is not JSON or
+    jq is missing)."""
+    text = (output or "").strip()
+    if not text or text[0] not in "[{":
+        return output
+    try:
+        data = json.loads(text)
+    except Exception:
+        return output                       # not clean JSON -> leave it alone
+    try:
+        import shutil
+        import subprocess
+        jq = shutil.which("jq")
+        if jq:
+            p = subprocess.run([jq, "-c", "."], input=text, capture_output=True,
+                               text=True, timeout=4)
+            if p.returncode == 0 and p.stdout.strip():
+                return p.stdout.strip()
+    except Exception:
+        pass
+    try:                                    # jq absent/failed: pure-Python fallback
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    except Exception:
+        return output
+
+
 def filter_output(command, output):
     """Triage a multi-line command output before it reaches the model.
 
-    Triggers when the output is EITHER longer than `min_lines` lines OR larger than
-    `min_chars` characters (user spec: the reranker must reduce the tool return, not let
-    a few fat lines through unfiltered). Then rerank each line against the command and
-    keep the top-K most relevant, ALWAYS keeping error-looking lines. Returns
-    (text, kept, total). If reranking is off/unavailable or the output is genuinely small,
-    returns it unchanged (kept == total)."""
+    Pipeline (user spec): jq-compact (deterministic, free) -> reranker (semantic) -> agent.
+    jq only shrinks the REPRESENTATION of JSON (compaction); the reranker then keeps the
+    top-K most relevant lines. Triggers when the output is EITHER longer than `min_lines`
+    lines OR larger than `min_chars` characters. Returns (text, kept, total). If reranking
+    is off/unavailable or the output is genuinely small, returns it unchanged."""
     if not config.get("system1", "rerank_terminal", False):
         return output, 0, 0
+    # 1) free deterministic compaction of JSON before any model touches it
+    if config.get("system1", "jq_compact", True):
+        compact = _jq_compact(output)
+        if compact is not output and len(compact) < len(output):
+            output = compact
     lines = [ln for ln in output.splitlines() if ln.strip()]
     min_lines = int(config.get("system1", "rerank_min_lines", 15))
     min_chars = int(config.get("system1", "rerank_min_chars", 1200))

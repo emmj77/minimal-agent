@@ -284,6 +284,7 @@ system1:
   floor_tool: 0.0                        # min score for a tool/skill to be selected
   floor_wake: 1.0                        # min relevance for the watcher to consider a task covered
   rerank_terminal: true                  # triage multi-line terminal output before it reaches the model
+  jq_compact: true                       # pre-pass: compact JSON output (jq -c, free/0 token) before the reranker
   rerank_min_lines: 15                   # triage outputs longer than this...
   rerank_min_chars: 1200                 # ...OR bigger than this many chars (fat few-line outputs too)
   rerank_top_k: 10                       # keep this many most-relevant lines (+ all error lines)

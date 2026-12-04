@@ -41,8 +41,7 @@ class Agent:
         # given it becomes messages[1], rewritten ONLY when it changes so the prefix stays
         # byte-identical between calls -> the provider's prompt cache can hit.
         self.messages = [{"role": "system", "content": system}]
-        self._volatile_fn = volatile   # callable -> current volatile text (or None)
-        self._volatile = None
+        self._volatile_fn = volatile   # callable -> (stable_text, volatile_text) or None
         if volatile is not None:
             self._refresh_state()
         self.last_terminal = ""          # last terminal output (for the report net)
@@ -51,27 +50,33 @@ class Agent:
         BUS.register(name)
 
     # ── context management: immutable prefix + volatile state + sliding window ──
-    _STATE_MARK = "[STATE — memory, runtime, totals]"
+    _STABLE_MARK = "[STATE — memory, tasks]"
+    _VOLATILE_MARK = "[RUNTIME — system, servers, totals, clock]"
 
     def _refresh_state(self):
-        """Rewrite the volatile state message (messages[1]) ONLY if its content changed.
-        Keeping it identical otherwise preserves the cached prefix (system + state)."""
+        """Refresh the two state blocks, ordered so the cached prefix never breaks:
+          messages[1] = STABLE block (memory + tasks) — rewritten only when it changes, so it
+                        extends the cached prefix (system -> stable).
+          messages[2] = VOLATILE block (RAM/VRAM/servers/totals/clock) — the moving part, kept
+                        LAST so its churn never invalidates system+stable above it."""
         if self._volatile_fn is None:
             return
         try:
-            body = self._volatile_fn() or ""
+            res = self._volatile_fn()
         except Exception:
             return
-        text = self._STATE_MARK + "\n" + body
-        if text == self._volatile:
-            return                       # unchanged -> leave messages[1] untouched (cache hit)
-        self._volatile = text
-        st = {"role": "system", "content": text}
-        if len(self.messages) >= 2 and str(self.messages[1].get("content", "")).startswith(
-                self._STATE_MARK):
-            self.messages[1] = st
-        else:
-            self.messages.insert(1, st)
+        stable_body, vol_body = res if isinstance(res, tuple) else (res, "")
+        stable_txt = self._STABLE_MARK + "\n" + stable_body
+        vol_txt = self._VOLATILE_MARK + "\n" + vol_body
+        # ensure the two state slots exist right after the system message
+        if len(self.messages) < 2 or not str(self.messages[1].get("content", "")).startswith(self._STABLE_MARK):
+            self.messages.insert(1, {"role": "system", "content": self._STABLE_MARK})
+        if len(self.messages) < 3 or not str(self.messages[2].get("content", "")).startswith(self._VOLATILE_MARK):
+            self.messages.insert(2, {"role": "system", "content": self._VOLATILE_MARK})
+        if self.messages[1]["content"] != stable_txt:
+            self.messages[1] = {"role": "system", "content": stable_txt}
+        if self.messages[2]["content"] != vol_txt:
+            self.messages[2] = {"role": "system", "content": vol_txt}
 
     def _window(self):
         """Sliding window, PER ROLE (user spec):
@@ -80,13 +85,17 @@ class Agent:
             sticky memory block).
           - worker: keep NO conversation (0). A worker has no exchange: it gets its task +
             state block, reports once, and ends. Nothing else belongs in its context.
-        The two protected headers (system=0, state=1) always stay. A character cap
+        The protected headers (system=0, stable=1, volatile=2) always stay. A character cap
         (`agent.history_max_chars`) is a secondary guard against one huge tool output."""
         default = 4 if self.role == "orchestrator" else 0
         key = "window_orchestrator" if self.role == "orchestrator" else "window_worker"
         keep = int(config.get("agent", key, default))
-        start = 2 if (len(self.messages) >= 2 and str(
-            self.messages[1].get("content", "")).startswith(self._STATE_MARK)) else 1
+        # count protected state headers sitting right after system (stable, then volatile)
+        start = 1
+        while start < len(self.messages) and str(
+                self.messages[start].get("content", "")).startswith(
+                    (self._STABLE_MARK, self._VOLATILE_MARK)):
+            start += 1
         convo = self.messages[start:]
         if keep <= 0:
             convo = []                   # worker (or window off): no conversation kept

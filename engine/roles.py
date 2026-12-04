@@ -94,14 +94,24 @@ def _token_total_block():
 
 
 def _volatile_fn(servers, worker=None):
-    """Closure producing the VOLATILE dashboard (bottom of the prompt, the moving part):
-    sticky memory, RAM/VRAM, servers up/down, workers + tasks, token TOTAL. Kept OUT of the
-    immutable system prompt so the cached prefix never changes; the Agent rewrites
-    messages[1] only when this text actually changes. `worker` = focus on one worker's tasks."""
+    """Closure producing TWO state blocks, ordered for maximum prompt caching:
+      STABLE   (messages[1]): sticky memory + the worker's task list — changes rarely, so it
+               becomes an extension of the cached prefix.
+      VOLATILE (messages[2]): RAM/VRAM/servers up-down/token TOTAL/clock — the part that moves
+               on every call. Kept LAST so a change here never invalidates the stable prefix
+               above it.
+    Returns (stable_text, volatile_text)."""
     def build():
-        parts = []
+        # ── STABLE part (cached): memory + tasks ──
+        stable = []
         mem = memory.read()
-        parts.append("MEMORY (sticky notes — recent one-line recap):\n" + (mem or "(none yet)"))
+        stable.append("MEMORY (sticky notes — recent one-line recap):\n" + (mem or "(none yet)"))
+        if worker is not None:
+            wb = _workers_block(focus=worker)
+            if wb:
+                stable.append("MY TASKS (done / in progress / next):\n" + wb)
+        # ── VOLATILE part (moves every call): system load, servers, totals, clock ──
+        vol = []
         info = {}
         try:
             info = stats.system_info(servers) or {}
@@ -111,26 +121,26 @@ def _volatile_fn(servers, worker=None):
         if info.get("ram_total_mb"):
             ram = "RAM %d/%d MB" % (info["ram_total_mb"] - (info.get("ram_avail_mb") or 0),
                                     info["ram_total_mb"])
-        parts.append("SYSTEM: %s | disk %s GB free" % (ram, info.get("disk_free_gb", "?")))
-        parts.append("VRAM: " + _vram_block())
-        parts.append("SERVERS: " + _servers_block(servers))
-        wb = _workers_block(focus=worker)
-        if wb:
-            parts.append("WORKERS:\n" + wb if not worker else "MY TASKS (done / in progress / next):\n" + wb)
+        vol.append("SYSTEM: %s | disk %s GB free" % (ram, info.get("disk_free_gb", "?")))
+        vol.append("VRAM: " + _vram_block())
+        vol.append("SERVERS: " + _servers_block(servers))
+        if worker is None:
+            wb = _workers_block(focus=None)
+            if wb:
+                vol.append("WORKERS:\n" + wb)
         tot = _token_total_block()
         if tot:
-            parts.append("TOTAL: " + tot)
-        # real clock LAST (user spec: agents have no internal sense of time). Minute
-        # precision keeps the state block byte-stable within a minute -> cache prefix holds.
+            vol.append("TOTAL: " + tot)
         import datetime as _dt
         now = _dt.datetime.now().astimezone()
         _days = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
         _months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
                    "août", "septembre", "octobre", "novembre", "décembre"]
-        parts.append("NOW: %s %d %s %d, %02d:%02d %s" % (
+        vol.append("NOW: %s %d %s %d, %02d:%02d %s" % (
             _days[now.weekday()], now.day, _months[now.month - 1], now.year,
             now.hour, now.minute, now.strftime("%Z%z")))
-        return "\n\n".join(p for p in parts if p)
+        return ("\n\n".join(p for p in stable if p),
+                "\n\n".join(p for p in vol if p))
     return build
 
 

@@ -267,11 +267,41 @@ def add_tool_call(agent, command, result="", ts=None, dur=None):
     meta = tool_meta(command, agent)
     entry = {"ts": float(ts) if ts else time.time(), "agent": agent, "command": str(command)[:cut],
              "result": str(result)[:cut], "tool": meta["tool"], "emoji": meta["emoji"],
-             "file": meta["file"]}
+             "file": meta["file"], "done": True}
     if dur is not None:                     # real wall-clock duration (covers sleep/long shell)
         entry["dur"] = round(float(dur), 2)
     d["tool_calls"].append(entry)
     d["tool_calls"] = d["tool_calls"][-_max("tool_calls"):]
+    _save(d)
+
+
+def begin_tool_call(agent, command):
+    """Open a running tool call right as the command arrives. Returns its id so the
+    UI can show a live chrono (ts..now) until end_tool_call stamps the final duration."""
+    d = _load()
+    cut = int(config.get("limits", "ui_preview", 500))
+    meta = tool_meta(command, agent)
+    tid = "%d-%d" % (int(time.time() * 1000), len(d.get("tool_calls", [])))
+    entry = {"id": tid, "ts": time.time(), "agent": agent, "command": str(command)[:cut],
+             "result": "", "tool": meta["tool"], "emoji": meta["emoji"],
+             "file": meta["file"], "done": False}
+    d["tool_calls"].append(entry)
+    d["tool_calls"] = d["tool_calls"][-_max("tool_calls"):]
+    _save(d)
+    return tid
+
+
+def end_tool_call(tid, result="", dur=None):
+    """Close a running tool call: store its output, dur (secs) and done=True."""
+    d = _load()
+    cut = int(config.get("limits", "ui_preview", 500))
+    for c in reversed(d.get("tool_calls", [])):
+        if c.get("id") == tid:
+            c["result"] = str(result)[:cut]
+            c["done"] = True
+            dur = float(dur) if dur is not None else (time.time() - float(c.get("ts", time.time())))
+            c["dur"] = round(dur, 2)
+            break
     _save(d)
 
 

@@ -166,6 +166,7 @@ class Agent:
             term = shell.terminal(self.cwd, key=self.name,
                                   sandbox=project.shell_sandbox(is_worker, self.name))
             t0 = time.time()                    # start stamp: real time the command began
+            tid = ui.begin_tool_call(self.name, text)   # live chrono starts NOW
             res = term.type(text)
             out_text = res["output"]
             # keep the agent oriented: append the shell's cwd after every command
@@ -177,7 +178,7 @@ class Agent:
             self.last_terminal = out_text
             lp = int(config.get("limits", "log_preview", 500))
             db.log_event(self.session, self.name, "terminal", text + "\n=> " + out_text[:lp])
-            ui.add_tool_call(self.name, text, out_text, ts=t0, dur=time.time() - t0)
+            ui.end_tool_call(tid, out_text, dur=time.time() - t0)   # freeze final duration
             # terminal output is the synchronous TOOL RESULT (no self re-wake loop).
             return {"status": "ok", "result": filtered, "exit": res["exit"],
                     "filtered": kept, "total": total}

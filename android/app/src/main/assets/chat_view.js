@@ -88,16 +88,29 @@
       + ':' + ('0' + d.getSeconds()).slice(-2);
   }
 
-  // toolRow: un appel d'outil — heure, emoji, nom clair, (durée), commande brute, fichier.
+  // toolRow: un appel d'outil — heure, emoji, nom clair, (durée live ou finale), commande, fichier.
   function toolRow(step) {
     const row = el('div', 'tool-row', '');
     const head = el('div', 'tool-head', '');
     const t = hhmm(step.ts);
     const emoji = String(step.emoji || '💻');
     const name = String(step.tool || step.agent || 'outil');
-    const dur = (step.dur != null && !isNaN(Number(step.dur))) ? ' (' + Number(step.dur).toFixed(1) + 's)' : '';
+    const live = step.done === false && step.ts;
+    let durTxt = '';
+    if (live) {
+      const el2 = Math.max(0, (Date.now() / 1000) - Number(step.ts) || 0);
+      durTxt = ' (' + el2.toFixed(1) + 's…)';
+      row.classList.add('tool-running');
+      row.setAttribute('data-ts', String(step.ts));   // per-line start, for the live tick
+    } else if (step.dur != null && !isNaN(Number(step.dur))) {
+      durTxt = ' (' + Number(step.dur).toFixed(1) + 's)';
+    }
     const meta = el('span', 'tool-meta',
-      (t ? t + ' · ' : '') + emoji + ' ' + name + dur + ' · ');
+      (t ? t + ' · ' : '') + emoji + ' ' + name + ' ');
+    // durée dans un span dédié : le tick live met à jour son texte sans re-render
+    const durSpan = el('span', 'tool-dur', durTxt);
+    meta.appendChild(durSpan);
+    meta.appendChild(el('span', '', ' · '));
     const cmd = el('span', 'tool-cmd', String(step.command || '').replace(/\s+/g, ' ').trim());
     head.appendChild(meta);
     head.appendChild(cmd);

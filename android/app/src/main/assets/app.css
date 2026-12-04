@@ -493,6 +493,10 @@ body.recording .suggest, body.recording .orb-sub { display: none; }
   font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px;
   color: var(--accent, #7c8cff); opacity: .85; margin-top: 1px;
 }
+/* outil en cours : bord gauche animé + durée qui clignote doucement */
+.tool-row.tool-running { border-left-color: var(--accent, #7c8cff); }
+.tool-row.tool-running .tool-dur { animation: toolPulse 1s ease-in-out infinite; }
+@keyframes toolPulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
 
 .composer textarea {
   flex: 1 1 auto;

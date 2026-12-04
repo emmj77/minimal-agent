@@ -1536,6 +1536,18 @@
     setInterval(() => {
       if (document.visibilityState === 'visible') call('ping');
     }, 20000);
+    // chrono live des outils en cours : on met à jour la durée sans re-render du chat
+    setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const rows = document.querySelectorAll('.tool-running[data-ts]');
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const dur = row.querySelector('.tool-dur');
+        if (!dur) continue;
+        const el2 = Math.max(0, (Date.now() / 1000) - Number(row.getAttribute('data-ts')) || 0);
+        dur.textContent = ' (' + el2.toFixed(1) + 's…)';
+      }
+    }, 500);
   } else {
     // hors application (aperçu navigateur) : on n'affiche rien, l'app native a le pont
   }

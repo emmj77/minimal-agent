@@ -99,6 +99,7 @@ def _thread(msgs, tool_calls=None):
                         # vieux event sans meta : on la derive a la volee
                         meta = ui.tool_meta(c.get("command", ""), c.get("agent", ""))
                     steps.append({"kind": "tool", "ts": c.get("ts", 0), "dur": c.get("dur"),
+                                  "done": c.get("done", True),
                                   "agent": c.get("agent", ""), "command": c.get("command", ""),
                                   "tool": meta["tool"], "emoji": meta["emoji"],
                                   "file": meta["file"]})
@@ -134,6 +135,7 @@ def _timeline(d, msgs):
         m = _enrich(t)
         out.append({"agent": t.get("agent", ""), "command": t.get("command", ""),
                     "result": t.get("result", ""), "ts": t.get("ts", 0), "dur": t.get("dur"),
+                    "done": t.get("done", True),
                     "tool": m["tool"], "emoji": m["emoji"], "file": m["file"], "kind": "tool"})
     return out
 

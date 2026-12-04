@@ -22,6 +22,7 @@ from gi.repository import Gtk, GLib  # noqa: E402
 from . import config  # noqa: E402
 from . import project  # noqa: E402
 from . import todo  # noqa: E402
+from . import ui  # noqa: E402
 
 POLL_MS = 1500
 
@@ -536,6 +537,15 @@ class Panel(Gtk.Window):
     # ── periodic refresh ──
     def _tick(self):
         self._refresh()
+        # chrono live : tant qu'un outil tourne (done=False), re-rendre vite pour que
+        # la durée monte visiblement, sinon le tick normal (1500 ms) suffit
+        try:
+            d = ui._load()
+            if any(c.get("done") is False for c in (d.get("tool_calls") or [])):
+                GLib.timeout_add(300, self._tick)
+                return False
+        except Exception:
+            pass
         # refresh the Info tab only when it is the visible page (avoids nvidia-smi churn)
         try:
             cur = self.notebook.get_current_page()
@@ -791,8 +801,16 @@ class Panel(Gtk.Window):
         except Exception:
             hh = ""
         dur = data.get("dur")
+        live = data.get("done") is False      # running now: chrono counts up from ts
+        now = time.time()
         try:
-            dur_s = " (%.1fs)" % float(dur) if dur is not None else ""
+            if live:
+                dur_val = now - float(ts or now)      # live elapsed
+                dur_s = " (%.1fs…)" % dur_val
+            elif dur is not None:
+                dur_s = " (%.1fs)" % float(dur)
+            else:
+                dur_s = ""
         except Exception:
             dur_s = ""
         emoji = data.get("emoji") or "💻"

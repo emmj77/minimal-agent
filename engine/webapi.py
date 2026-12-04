@@ -257,6 +257,19 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):        # keep the terminal quiet
         pass
 
+    def _authorized(self):
+        """Token gate. If web.token is empty/unset, the door is open (current behaviour).
+        Otherwise the caller must send header 'X-Token: <token>' (or ?token= on GET).
+        The Android app does not send it yet, so keep web.token empty until it does."""
+        want = str(config.get("web", "token", "") or "")
+        if not want:
+            return True
+        got = self.headers.get("X-Token", "")
+        if not got:
+            q = parse_qs(urlparse(self.path).query)
+            got = (q.get("token") or [""])[0]
+        return got == want
+
     def _send(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -296,6 +309,8 @@ class _Handler(BaseHTTPRequestHandler):
                                    "outputs", "apk", "debug", "app-debug.apk")
                 return self._send_file(apk, "application/vnd.android.package-archive")
             if u.path == "/api":
+                if not self._authorized():
+                    return self._send(401, {"ok": False, "error": "unauthorized"})
                 if q.get("lite", ["0"])[0] in ("1", "true"):
                     return self._send(200, _lite())
                 return self._send(200, _state())
@@ -313,6 +328,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(400, {"ok": False, "error": "bad json: %s" % e})
         try:
             if u.path == "/api":
+                if not self._authorized():
+                    return self._send(401, {"ok": False, "error": "unauthorized"})
                 return self._send(200, _gesture(obj.get("gesture"), obj.get("args")))
             return self._send(404, {"ok": False, "error": "not found"})
         except Exception as e:

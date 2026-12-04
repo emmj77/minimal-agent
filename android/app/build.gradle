@@ -30,6 +30,7 @@ if (masterFile.exists()) {
 }
 def doorHost = webBlock.reach ?: webBlock.host ?: "127.0.0.1"
 def doorPort = webBlock.port ?: 8771
+def doorToken = webBlock.token ?: ""
 
 android {
   namespace 'fr.ma.agent'
@@ -43,6 +44,7 @@ android {
     versionCode codeOf(readVersion())
     buildConfigField "String", "DOOR_HOST", '"' + doorHost + '"'
     buildConfigField "int", "DOOR_PORT", "${doorPort}"
+    buildConfigField "String", "DOOR_TOKEN", '"' + doorToken + '"'
   }
 
   buildFeatures { buildConfig true }

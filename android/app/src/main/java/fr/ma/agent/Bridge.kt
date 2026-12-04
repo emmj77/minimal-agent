@@ -127,6 +127,8 @@ object Bridge {
     }
     h.connectTimeout = CONNECT_MS
     h.readTimeout = READ_MS
+    val token = BuildConfig.DOOR_TOKEN
+    if (token.isNotEmpty()) h.setRequestProperty("X-Token", token)
     return h
   }
 

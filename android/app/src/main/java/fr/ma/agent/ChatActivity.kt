@@ -220,6 +220,10 @@ class ChatActivity : Activity() {
     @JavascriptInterface
     fun state() = push(stateJson())
 
+    /** doorToken(): jeton de la porte, pour que le POST depuis la page porte le meme X-Token */
+    @JavascriptInterface
+    fun doorToken() = BuildConfig.DOOR_TOKEN
+
     /** note(text): ce que le telephone voit de lui-meme, pose sur le disque du poste */
     @JavascriptInterface
     fun note(text: String) {

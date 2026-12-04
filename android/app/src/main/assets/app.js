@@ -115,13 +115,23 @@
     try { a[name](...args); } catch (e) { toast('Action indisponible'); }
   }
 
+  // Headers for /api calls: JSON + the door token (X-Token) when the app carries one.
+  function authHeaders(extra) {
+    const h = Object.assign({ 'Content-Type': 'application/json' }, extra || {});
+    try {
+      const t = A() && typeof A().doorToken === 'function' ? A().doorToken() : '';
+      if (t) h['X-Token'] = t;
+    } catch (e) { /* pas de jeton -> porte ouverte (ma_config web.token vide) */ }
+    return h;
+  }
+
   // POST a gesture straight to the station's /api (used for barge-in interrupt).
   function postGesture(gesture, args) {
     const base = (S.address || '').replace(/\/+$/, '');
     if (!base) { toast('Adresse du poste absente'); return Promise.resolve(); }
     return fetch(base + '/api', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(),
       body: JSON.stringify({ gesture, args: args || {} }),
     }).catch(() => {});
   }
@@ -132,7 +142,7 @@
     if (!base) { toast('Adresse du poste absente'); return Promise.resolve(null); }
     return fetch(base + '/api', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(),
       body: JSON.stringify({ gesture, args: args || {} }),
     }).then(r => r.json()).catch(() => null);
   }

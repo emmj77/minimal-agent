@@ -120,6 +120,16 @@ def _volatile_fn(servers, worker=None):
         tot = _token_total_block()
         if tot:
             parts.append("TOTAL: " + tot)
+        # real clock LAST (user spec: agents have no internal sense of time). Minute
+        # precision keeps the state block byte-stable within a minute -> cache prefix holds.
+        import datetime as _dt
+        now = _dt.datetime.now().astimezone()
+        _days = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+        _months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+                   "août", "septembre", "octobre", "novembre", "décembre"]
+        parts.append("NOW: %s %d %s %d, %02d:%02d %s" % (
+            _days[now.weekday()], now.day, _months[now.month - 1], now.year,
+            now.hour, now.minute, now.strftime("%Z%z")))
         return "\n\n".join(p for p in parts if p)
     return build
 

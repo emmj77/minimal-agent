@@ -108,20 +108,128 @@ def _servers():
 
 def _git():
     root = config.root()
+    # fichiers de travail normaux (le build avance version.txt, etc.) : un dirty qui ne touche
+    # QUE ceux-ci n'est pas une faute — c'est le cycle normal build→commit.
+    benign = {"android/version.txt"}
     try:
         r = subprocess.run(["git", "-C", root, "status", "--porcelain"],
                            capture_output=True, text=True, timeout=5)
-        dirty = len([l for l in r.stdout.splitlines() if l.strip()])
+        changed = [l[3:].strip() for l in r.stdout.splitlines() if l.strip()]
+        real = [f for f in changed if f not in benign]
         head = subprocess.run(["git", "-C", root, "rev-parse", "--short", "HEAD"],
                               capture_output=True, text=True, timeout=5).stdout.strip()
-        return _check("git", "git", True, "%s %s" % (head or "?", "dirty %d" % dirty if dirty else "clean"))
+        if real:
+            return _check("git", "git", True, "%s · dirty %d" % (head or "?", len(real)), warn=True)
+        return _check("git", "git", True, "%s %s" % (head or "?", "clean" if not changed else "clean (build files)"))
     except Exception as e:
         return _check("git", "git", False, "git error: %s" % e, warn=True)
 
 
+def _webapi():
+    """The HTTP door the phone reaches: is :8771 accepting, and is it served by a
+    PERSISTENT unit (systemd --user service), not a throwaway hermes scope?
+    A webapi running inside a hermes-worker scope is killed at cleanup → update
+    downloads fail after a while. This catches both the down case and the scope trap."""
+    port = config.get("web", "port", 8771)
+    try:
+        from . import stats
+        up = stats.port_up(port)
+    except Exception:
+        up = False
+    if not up:
+        return _check("webapi", "webapi", False,
+                      "port %s down — l'app ne peut pas télécharger" % port)
+    # trouver le PID qui écoute, puis son cgroup
+    scope = ""
+    try:
+        r = subprocess.run(["ss", "-ltnpH"], capture_output=True, text=True, timeout=4)
+        for line in r.stdout.splitlines():
+            if ":%s " % port in line or ":%s\t" % port in line:
+                import re
+                m = re.search(r"pid=(\d+)", line)
+                if m:
+                    with open("/proc/%s/cgroup" % m.group(1)) as fh:
+                        cg = fh.read()
+                    import re as _re
+                    sc = _re.search(r"[^/]+\.(service|scope)", cg)
+                    scope = sc.group(0) if sc else ""
+                    break
+    except Exception:
+        pass
+    if scope.endswith(".scope") and "hermes" in scope:
+        return _check("webapi", "webapi", False,
+                      "tourne dans un scope jetable (%s) — mourra au cleanup" % scope)
+    return _check("webapi", "webapi", True, "port %s up (%s)" % (port, scope or "?"),
+                  warn=not scope.endswith(".service"))
+
+
+def _apk():
+    """The APK the phone downloads: exists, signed with a real key (not debug),
+    and served identical to what was built (integrity)."""
+    apk = str(config.abspath(str(config.get("web", "apk", "android/app/build/outputs/apk/debug/app-debug.apk")),
+                         "android/app/build/outputs/apk/debug/app-debug.apk"))
+    if not os.path.exists(apk):
+        return _check("apk", "apk", False, "APK absente (%s)" % os.path.basename(apk), warn=True)
+    # signature : apksigner si dispo, sinon on lit le META-INF (v1) / APK Signing Block (v2+)
+    signed = False
+    signer = ""
+    try:
+        cands = []
+        sdk = os.path.expanduser("~/Applications/android-sdk/build-tools")
+        if os.path.isdir(sdk):
+            for d in sorted(os.listdir(sdk)):
+                p = os.path.join(sdk, d, "apksigner")
+                if os.path.exists(p):
+                    cands.append(p)
+        if cands:
+            r = subprocess.run([cands[-1], "verify", "--print-certs", apk],
+                               capture_output=True, text=True, timeout=15)
+            out = r.stdout + r.stderr
+            signed = r.returncode == 0 and "CN=" in out
+            import re
+            m = re.search(r"certificate DN: (.+)", out)
+            signer = m.group(1) if m else ""
+            # debug key has CN=Android Debug
+            if signed and "Android Debug" in signer:
+                return _check("apk", "apk", False,
+                              "signée en DEBUG (source inconnue) : %s" % signer)
+    except Exception:
+        pass
+    if not signed:
+        return _check("apk", "apk", False, "signature non vérifiable", warn=True)
+    return _check("apk", "apk", True, "signée : %s" % signer)
+
+
+def _webapi_serves_apk():
+    """If the webapi is up, does /apk serve byte-identical to the built APK?"""
+    port = config.get("web", "port", 8771)
+    apk = str(config.abspath(str(config.get("web", "apk", "android/app/build/outputs/apk/debug/app-debug.apk")),
+                         "android/app/build/outputs/apk/debug/app-debug.apk"))
+    try:
+        from . import stats
+        if not stats.port_up(port):
+            return _check("apk_serve", "apk servi", False, "webapi down, /apk injoignable", warn=True)
+    except Exception:
+        return _check("apk_serve", "apk servi", False, "stats indispo", warn=True)
+    if not os.path.exists(apk):
+        return _check("apk_serve", "apk servi", False, "APK source absente", warn=True)
+    try:
+        import hashlib
+        import urllib.request
+        want = hashlib.sha256(open(apk, "rb").read()).hexdigest()
+        with urllib.request.urlopen("http://127.0.0.1:%s/apk" % port, timeout=8) as resp:
+            got = hashlib.sha256(resp.read()).hexdigest()
+        ok = want == got
+        return _check("apk_serve", "apk servi", ok,
+                      "identique" if ok else "différent de la source (APK servi obsolète)")
+    except Exception as e:
+        return _check("apk_serve", "apk servi", False, "erreur: %s" % e, warn=True)
+
+
 def run():
     checks = [_config_ok(), _agentdb(), _tooldb(), _landrun(), _guard(),
-              _secrets(), _disk(), _servers(), _git()]
+              _secrets(), _disk(), _servers(), _apk(), _git(),
+              _webapi(), _webapi_serves_apk()]
     faults = [c for c in checks if not c["ok"] and not c["warn"]]
     warns = [c for c in checks if not c["ok"] and c["warn"]]
     return {"checks": checks, "faults": len(faults), "warns": len(warns),

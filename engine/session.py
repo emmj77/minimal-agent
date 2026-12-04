@@ -32,8 +32,8 @@ class Session:
         self.user_lines = []
         self._drain_user()
 
-    def user_says(self, text):
-        BUS.send("orchestrator", busmod.USER, text)
+    def user_says(self, text, sender=None):
+        BUS.send("orchestrator", sender or busmod.USER, text)
         return self
 
     def _drain_user(self):

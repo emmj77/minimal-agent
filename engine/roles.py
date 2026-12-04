@@ -6,15 +6,79 @@ from . import config, memory, model, project, rerank, skills, stats, todo
 from . import runtime
 
 
-def _runtime_block(servers):
-    info = stats.system_info(servers)
-    ram = ""
-    if info["ram_total_mb"]:
-        used = info["ram_total_mb"] - (info["ram_avail_mb"] or 0)
-        ram = "RAM %d/%d MB used" % (used, info["ram_total_mb"])
-    sv = ", ".join("%s:%s" % (s["name"], s["port"]) for s in info["servers"]) or "none"
-    return "%s | disk %s GB free | servers up: %s | workers active: %d" % (
-        ram, info["disk_free_gb"], sv, stats.snapshot()["workers_active"])
+def _vram_block():
+    """Per-GPU VRAM used/total (nvidia-smi). Small, best-effort."""
+    import subprocess
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total",
+             "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=4)
+        rows = []
+        for line in (out.stdout or "").strip().splitlines():
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) >= 4:
+                rows.append("GPU%s %s: %s/%s MiB" % (parts[0], parts[1][:24], parts[2], parts[3]))
+        return " | ".join(rows) or "no GPU"
+    except Exception:
+        return "no GPU"
+
+
+def _servers_block(servers):
+    """Active/inactive state of the configured local servers. `servers` is the config
+    list under servers.liste ([{name, port|proc|unit|bin, idle}])."""
+    try:
+        lst = servers or config.get("servers", "liste", []) or []
+        bits = []
+        for s in lst:
+            name = s.get("name", "?")
+            up = False
+            if s.get("port"):
+                up = stats.port_up(s.get("port"))
+            elif s.get("proc"):
+                up = stats.proc_up(s.get("proc"))
+            elif s.get("unit"):
+                up = stats.unit_up(s.get("unit"))
+            elif s.get("bin"):
+                up = stats.bin_up(s.get("bin"))
+            tag = "UP" if up else ("idle" if s.get("idle") else "DOWN")
+            bits.append("%s %s" % (name, tag))
+        return ", ".join(bits) or "none"
+    except Exception:
+        return "none"
+
+
+def _workers_block(focus=None):
+    """Workers and their tasks: finished / in-progress / next. `focus` (a worker name)
+    shows ONLY that worker's tasks with full detail; otherwise a one-line-per-worker view."""
+    try:
+        root = todo._root()
+    except Exception:
+        return ""
+    import os
+    lines = []
+    try:
+        names = sorted(os.listdir(root)) if os.path.isdir(str(root)) else []
+    except Exception:
+        names = []
+    for w in names:
+        if not os.path.isdir(os.path.join(str(root), w)):
+            continue
+        if focus and w != focus:
+            continue
+        try:
+            ts = todo.tasks(w)
+        except Exception:
+            ts = []
+        done = [t for t in ts if str(t.get("status", "")) == "done"]
+        todoq = [t for t in ts if str(t.get("status", "")) != "done"]
+        cur = todoq[0]["title"] if todoq else "—"
+        nxt = todoq[1]["title"] if len(todoq) > 1 else "—"
+        fin = done[-1]["title"] if done else "—"
+        if focus:
+            lines.append("  done: %s | EN COURS: %s | suivante: %s" % (fin, cur, nxt))
+        else:
+            lines.append("%s → %s" % (w, cur))
+    return "\n".join(lines)
 
 
 def _token_total_block():
@@ -29,20 +93,34 @@ def _token_total_block():
         return ""
 
 
-def _volatile_fn(servers):
-    """Closure producing the VOLATILE state block (sticky memory + runtime + token TOTAL).
-    Kept OUT of the immutable system prompt so the cached prefix never changes; the Agent
-    rewrites messages[1] only when this text actually changes."""
+def _volatile_fn(servers, worker=None):
+    """Closure producing the VOLATILE dashboard (bottom of the prompt, the moving part):
+    sticky memory, RAM/VRAM, servers up/down, workers + tasks, token TOTAL. Kept OUT of the
+    immutable system prompt so the cached prefix never changes; the Agent rewrites
+    messages[1] only when this text actually changes. `worker` = focus on one worker's tasks."""
     def build():
         parts = []
         mem = memory.read()
-        parts.append("MEMORY (recent one-line recap — your sticky notes):\n"
-                     + (mem or "(no history yet)"))
-        parts.append("RUNTIME: " + _runtime_block(servers))
+        parts.append("MEMORY (sticky notes — recent one-line recap):\n" + (mem or "(none yet)"))
+        info = {}
+        try:
+            info = stats.system_info(servers) or {}
+        except Exception:
+            info = {}
+        ram = ""
+        if info.get("ram_total_mb"):
+            ram = "RAM %d/%d MB" % (info["ram_total_mb"] - (info.get("ram_avail_mb") or 0),
+                                    info["ram_total_mb"])
+        parts.append("SYSTEM: %s | disk %s GB free" % (ram, info.get("disk_free_gb", "?")))
+        parts.append("VRAM: " + _vram_block())
+        parts.append("SERVERS: " + _servers_block(servers))
+        wb = _workers_block(focus=worker)
+        if wb:
+            parts.append("WORKERS:\n" + wb if not worker else "MY TASKS (done / in progress / next):\n" + wb)
         tot = _token_total_block()
         if tot:
             parts.append("TOTAL: " + tot)
-        return "\n\n".join(parts)
+        return "\n\n".join(p for p in parts if p)
     return build
 
 
@@ -135,4 +213,4 @@ def make_worker(name, cwd=None, session=None):
     model_name, effort = _worker_model_effort(name)
     return runtime.Agent(name, system, cwd=cwd, session=session, role="worker",
                          model_name=model_name, effort=effort,
-                         volatile=_volatile_fn(()))
+                         volatile=_volatile_fn((), worker=name))

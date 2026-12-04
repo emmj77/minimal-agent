@@ -21,9 +21,10 @@ def _sleep(seconds):
     time.sleep(max(0.2, seconds))
 
 
-def _run_turn(text=None, effort=None, cwd=None):
+def _run_turn(text=None, effort=None, cwd=None, sender=None):
     """One tour: optionally seeded with a user message, then pump until idle.
-    `cwd` (default: active project's path) roots the shell the agents work in."""
+    `cwd` (default: active project's path) roots the shell the agents work in.
+    `sender` marks internal turns (anti-block, mail, idle) so they are NOT memorised."""
     level = (effort
              or config.get("roles", "orchestrator.effort")
              or (rerank.effort_of(text) if text else "medium"))
@@ -33,7 +34,7 @@ def _run_turn(text=None, effort=None, cwd=None):
         cwd = (_p or {}).get("path") if _p else None
     s = Session(effort=level, task=text or "advance", cwd=cwd)
     if text:
-        s.user_says(text)
+        s.user_says(text, sender=sender)
     ui.set_thinking(True)          # applet shows animated "…" while the model works
     try:
         s.run_until_idle()
@@ -105,9 +106,14 @@ def run():
         _cfg = config.get("project", "default", None)
         if _cfg:
             _proj0.load(_cfg)
-    # light startup: announce locally (NO model call — a cloud turn just to say "prêt"
-    # burned tokens and showed a confusing "prêt" bubble; a plain local line is enough)
-    ui.add_message("orchestrator", "Maya est prête.", kind="to_user")
+    # light startup: announce locally (NO model call) AND speak it — it is addressed to the
+    # human, so it must be read aloud like any other to_user message (voice.enabled is
+    # normally False except during human turns; flip it just for this announce).
+    if voice is not None:
+        voice.enabled = True
+    ui.add_message("orchestrator", "Maya est prête.", kind="to_user", for_user=True)
+    if voice is not None:
+        voice.enabled = False
     ui.set_thinking(False)          # clear any stale 'busy' left by a previous killed run
     last_active = time.time()
 
@@ -171,7 +177,7 @@ def run():
         # does not spin and burn tokens in the background. Flip it off in state/overrides.json.
         if config.get("daemon", "auto_todo", True) and _todo_unfinished():
             try:
-                _run_turn("Une tâche reste ouverte: termine-la.", effort="low")
+                _run_turn("Une tâche reste ouverte: termine-la.", effort="low", sender="internal")
             except Exception as _e:
                 print("[daemon] todo turn error:", _e)
             last_active = time.time()
@@ -192,7 +198,7 @@ def run():
                         "Juge la pertinence de chacun. Ne signale a l'utilisateur que ce qui "
                         "compte vraiment (reponds-lui en une phrase s'il y a quelque chose "
                         "d'important, sinon reste bref)." % (len(fresh), lines),
-                        effort="low")
+                        effort="low", sender="internal")
             except Exception as _me:
                 print("[mail] watch error:", _me)
 
@@ -207,7 +213,7 @@ def run():
                     _proj.load(slug)                       # make it active -> workers get its cwd
                     ctx = projects.context_block(slug)
                     _run_turn("Avance sur le projet %s. Contexte:\n%s" % (slug, ctx), effort="medium",
-                              cwd=(_proj.active() or {}).get("path"))
+                              cwd=(_proj.active() or {}).get("path"), sender="internal")
                 except Exception as _e:
                     print("[daemon] idle project turn error:", _e)
             last_active = time.time()

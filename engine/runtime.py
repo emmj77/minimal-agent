@@ -148,8 +148,12 @@ class Agent:
             # fed to the model, but NOT shown as a chat bubble — the human side is already
             # persisted as from_user, and showing recv duplicated it as "orchestrator said X".
             if self.name == "orchestrator":
-                memory.add(incoming_text, who=sender)
-                self._refresh_memory()
+                # only remember what the HUMAN actually said. Internal turns (anti-block todo,
+                # mail watch, idle-project advance) are marked sender != user and must not
+                # pollute the sticky memory with \"prêt\" / \"Une tâche reste ouverte…\" noise.
+                if sender == busmod.USER and str(incoming_text).strip():
+                    memory.add(incoming_text, who=sender)
+                    self._refresh_memory()
 
         trace = []
         self.sent_to_orchestrator = False

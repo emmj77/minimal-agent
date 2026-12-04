@@ -25,6 +25,7 @@ from . import todo  # noqa: E402
 from . import ui  # noqa: E402
 
 POLL_MS = 1500
+INFO_MS = 3000
 
 
 def _mute_flag_path():
@@ -348,8 +349,12 @@ class Panel(Gtk.Window):
 
         self._build_settings()
         self._refresh()
+        self.notebook.connect("switch-page", self._on_page_switch)
         GLib.timeout_add(POLL_MS, self._tick)
         GLib.timeout_add(80, self._tick_progress)
+        # Info tab has its OWN timer: it must refresh even while a stuck tool keeps _tick
+        # short-circuiting, and independent of the chat-chrono logic.
+        GLib.timeout_add(INFO_MS, self._tick_info)
 
     # ── settings: all the knobs, as real dropdowns / spinbuttons ──
     def _build_settings(self):
@@ -538,23 +543,14 @@ class Panel(Gtk.Window):
     def _tick(self):
         self._refresh()
         # chrono live : tant qu'un outil tourne (done=False), re-rendre vite pour que
-        # la durée monte visiblement, sinon le tick normal (1500 ms) suffit
+        # la durée monte visiblement, sinon le tick normal (1500 ms) suffit.
+        # NB: the Info tab is refreshed by its OWN timer (_tick_info), never here, so a
+        # stuck tool call can no longer freeze the Info page (the old bug).
         try:
             d = ui._load()
             if any(c.get("done") is False for c in (d.get("tool_calls") or [])):
                 GLib.timeout_add(300, self._tick)
                 return False
-        except Exception:
-            pass
-        # refresh the Info tab only when it is the visible page (avoids nvidia-smi churn)
-        try:
-            cur = self.notebook.get_current_page()
-            info_idx = self.notebook.page_num(self.info_box.get_parent())
-            if cur == info_idx:
-                now = __import__("time").time()
-                if now - getattr(self, "_info_at", 0) >= 5:
-                    self._info_at = now
-                    self._render_info()
         except Exception:
             pass
         return True
@@ -732,8 +728,28 @@ class Panel(Gtk.Window):
             self.info_box.pack_start(grid, False, False, 0)
         self.info_box.show_all()
 
+    def _on_page_switch(self, _nb, _page, page_num):
+        """Render the Info tab the instant the user switches to it (no 3s wait)."""
+        try:
+            info_idx = self.notebook.page_num(self.info_box.get_parent())
+            if page_num == info_idx:
+                self._info_at = __import__("time").time()
+                self._render_info()
+        except Exception:
+            pass
+        return False
+
     def _tick_info(self):
-        self._render_info()
+        """Dedicated Info refresh: repaint only while the Info tab is visible (avoids
+        nvidia-smi churn otherwise), every INFO_MS. Independent of _tick, so a stuck
+        tool call can never freeze the Info page again."""
+        try:
+            info_idx = self.notebook.page_num(self.info_box.get_parent())
+            if self.notebook.get_current_page() == info_idx:
+                self._info_at = __import__("time").time()
+                self._render_info()
+        except Exception:
+            pass
         return True
 
     # ── chat bubbles ──

@@ -99,6 +99,31 @@ def toolset(worker):
     return _state(worker)["tools"]
 
 
+# Semantic judge: does a tool result PROVE the step is done? Reranker, 0 token. Language-
+# sensitive score -> decide on the top1-margin over two prototypes (never an absolute score).
+_JUDGE_SAT = ("the step is satisfied: the tool ran successfully and its result proves the "
+              "task of this step is done")
+_JUDGE_UNSAT = ("the step is NOT satisfied: the tool failed, or its result does not prove the "
+                "step is done, or it is empty, ambiguous or unrelated")
+
+
+def _judge(step_text, result):
+    """'satisfied' | 'unsatisfied' | 'unclear' for `result` against `step_text`."""
+    from . import rerank
+    query = "%s\n%s" % (step_text or "", (result or "")[:800])
+    try:
+        ranked = rerank.rerank(query, [_JUDGE_SAT, _JUDGE_UNSAT])
+    except Exception:
+        return "unclear"
+    if len(ranked) < 2:
+        return "unclear"
+    (i1, s1), (_i2, s2) = ranked[0], ranked[1]
+    floor = 1.0                     # measured margins for clear cases are ~1.4-3.2
+    if (s1 - s2) < floor:
+        return "unclear"            # too close -> do not advance on a coin flip
+    return "satisfied" if i1 == 0 else "unsatisfied"
+
+
 def close(worker, tool, shape):
     """Try to close the current step on its proof. `shape` = {"status":..., "result":...}.
     Returns {"ok": True, "at": <next step or 'done'>} or {"ok": False, "refused": <reason>}."""
@@ -114,9 +139,16 @@ def close(worker, tool, shape):
     if str((shape or {}).get("status", "ok")) not in ("ok", "success"):
         return {"ok": False, "refused": "proof_not_ok:%s" % step_no}
     result = str((shape or {}).get("result", ""))
-    missed = [w for w in st["close"] if not re.search(re.escape(w), result, re.I)]
-    if missed:
-        return {"ok": False, "refused": "proof_missing:%s:%s" % (step_no, missed[0])}
+    if st["close"]:
+        # literal proof: every close word must appear in the result
+        missed = [w for w in st["close"] if not re.search(re.escape(w), result, re.I)]
+        if missed:
+            return {"ok": False, "refused": "proof_missing:%s:%s" % (step_no, missed[0])}
+    else:
+        # no literal proof defined -> semantic judge: does this result PROVE the step is done?
+        verdict = _judge(st.get("text", ""), result)
+        if verdict != "satisfied":
+            return {"ok": False, "refused": "proof_unjudged:%s:%s" % (step_no, verdict)}
     after = [n for n in steps if n > step_no]
     nxt = min(after) if after else None
     agentdb.tunnel_state_set(worker, st["tunnel"], nxt if nxt is not None else -1)

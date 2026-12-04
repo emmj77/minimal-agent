@@ -352,6 +352,34 @@ def network_section():
     return {"name": "RÉSEAU", "icon": "🌐", "rows": rows}
 
 
+def tokens_section():
+    """Conso réelle de jetons (usage_log) : aujourd'hui, détail, par provider, cumul."""
+    rows = []
+    try:
+        import datetime as _dt
+        from . import agentdb
+        c = agentdb.conn()
+        day0 = _dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        calls, pt, ct, tt = c.execute(
+            "SELECT COUNT(*), COALESCE(SUM(prompt_tokens),0),"
+            " COALESCE(SUM(completion_tokens),0), COALESCE(SUM(total_tokens),0)"
+            " FROM usage_log WHERE ts>=?", (day0,)).fetchone()
+        rows.append(_row("aujourd'hui", "%s jetons · %d appels"
+                         % (_fmt_big(tt), calls), True))
+        rows.append(_row("entrée/sortie", "%s / %s" % (_fmt_big(pt), _fmt_big(ct)), True))
+        for prov, n in c.execute(
+                "SELECT provider, SUM(total_tokens) FROM usage_log WHERE ts>=?"
+                " GROUP BY provider ORDER BY SUM(total_tokens) DESC LIMIT 3",
+                (day0,)).fetchall():
+            rows.append(_row(prov or "?", _fmt_big(n), True))
+        acalls, att = c.execute(
+            "SELECT COUNT(*), COALESCE(SUM(total_tokens),0) FROM usage_log").fetchone()
+        rows.append(_row("cumul", "%s jetons · %d appels" % (_fmt_big(att), acalls), True))
+    except Exception as e:
+        rows.append(_row("usage", "erreur: %s" % e, False))
+    return {"name": "TOKENS", "icon": "🔢", "rows": rows}
+
+
 def system_section():
     rows = []
     root = config.root()
@@ -388,4 +416,4 @@ def system_section():
 
 def sections():
     return [gpu_section(), ram_section(), ollama_section(), xiaomi_section(),
-            deepseek_section(), network_section(), system_section()]
+            deepseek_section(), tokens_section(), network_section(), system_section()]

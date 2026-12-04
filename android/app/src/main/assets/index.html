@@ -163,11 +163,6 @@
         </div>
 
         <div class="card">
-          <div class="card-head"><h2>Journal des événements</h2><span class="tag">12 derniers</span></div>
-          <div id="evLog" class="sections"><p class="muted small">—</p></div>
-        </div>
-
-        <div class="card">
           <div class="card-head"><h2>Application</h2><span id="appVer" class="tag">v—</span></div>
           <div class="row between">
             <span class="muted small">Mettre à jour sans réinstaller : télécharge l'APK servie par le poste.</span>
@@ -208,6 +203,9 @@
 
   <!-- PALETTE DES COMMANDES (au-dessus de la saisie) -->
   <div id="palette" class="palette hidden" role="listbox" aria-label="Commandes"></div>
+
+  <!-- 3 DERNIERS OUTILS (au-dessus de la frappe) -->
+  <div id="recentTools" class="recent-tools hidden" aria-live="polite"></div>
 
   <!-- COMPOSITEUR -->
   <form id="composer" class="composer" autocomplete="off">

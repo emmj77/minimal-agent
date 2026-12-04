@@ -449,6 +449,31 @@ body.recording .suggest, body.recording .orb-sub { display: none; }
   border-top: 1px solid var(--line);
 }
 
+/* 3 derniers outils : petits chips au-dessus de la frappe. */
+.recent-tools {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 12px 2px;
+  background: rgba(10, 11, 15, .55);
+}
+.recent-tools.hidden { display: none; }
+.tool-chip {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11.5px; color: var(--muted);
+  overflow: hidden; white-space: nowrap;
+}
+.tool-owner {
+  flex: 0 0 auto; font-weight: 700; color: var(--accent, #7c8cff);
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px;
+}
+.tool-cmd {
+  flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px;
+  color: var(--dim, #8b90a0);
+}
+
 .composer textarea {
   flex: 1 1 auto;
   min-width: 0;

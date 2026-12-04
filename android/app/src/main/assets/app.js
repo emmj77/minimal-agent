@@ -693,6 +693,32 @@
     adoptThread(st.thread);          // la meme source que le dashboard : les lignes de la session
     renderInfo(st);                  // page Info : serveurs actifs + état machine
     if (el.stopBtn) el.stopBtn.classList.toggle('hidden', !st.speaking);
+    renderRecentTools(st);           // 3 derniers outils, au-dessus de la frappe
+  }
+
+  // 3 derniers outils utilisés (les plus récents appels terminaux), au-dessus de la frappe.
+  function renderRecentTools(st) {
+    const box = $('#recentTools');
+    if (!box) return;
+    const feed = (st.terminal && Array.isArray(st.terminal.feed)) ? st.terminal.feed : [];
+    const last = feed.slice(-3).reverse();   // plus récent en premier
+    if (!last.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.innerHTML = '';
+    last.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'tool-chip';
+      const nm = document.createElement('span');
+      nm.className = 'tool-owner';
+      nm.textContent = (f.kind || 'outil');
+      const tx = document.createElement('span');
+      tx.className = 'tool-cmd';
+      const cmd = String(f.text || '').replace(/\s+/g, ' ').trim();
+      tx.textContent = cmd.length > 42 ? cmd.slice(0, 42) + '…' : cmd;
+      row.appendChild(nm);
+      row.appendChild(tx);
+      box.appendChild(row);
+    });
+    box.classList.remove('hidden');
   }
 
   // Page Info : les serveurs (up/down) + l'état de la machine, tels que Minimal Agent les sert.

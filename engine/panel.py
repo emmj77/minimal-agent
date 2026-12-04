@@ -13,6 +13,7 @@ Run: python3 -m engine.panel
 import json
 import os
 import re
+import time
 
 import gi
 gi.require_version("Gtk", "3.0")
@@ -711,14 +712,30 @@ class Panel(Gtk.Window):
         self.chat_box.show_all()
 
     def _add_tool_bubble(self, data):
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         row.set_halign(Gtk.Align.START)
+        # heure · emoji · nom clair de l'outil · commande brute
+        ts = data.get("ts") or 0
+        try:
+            hh = time.strftime("%H:%M", time.localtime(float(ts))) if ts else ""
+        except Exception:
+            hh = ""
+        emoji = data.get("emoji") or "💻"
+        tool = data.get("tool") or data.get("agent") or "outil"
+        meta = " ".join(x for x in [hh, emoji + " " + tool] if x)
         lbl = Gtk.Label(xalign=0)
         lbl.set_line_wrap(True)
         lbl.set_selectable(True)
-        lbl.set_markup("<span size='small' color='#b3a06a' font_family='monospace'>▸ %s: %s</span>"
-                       % (_esc(data.get("agent")), _esc(data.get("command"))))
+        lbl.set_markup("<span size='small' color='#b3a06a' font_family='monospace'>%s · %s</span>"
+                       % (_esc(meta), _esc(str(data.get("command", ""))[:200])))
         row.pack_start(lbl, False, False, 0)
+        f = data.get("file")
+        if f:
+            fl = Gtk.Label(xalign=0)
+            fl.set_selectable(True)
+            fl.set_markup("<span size='x-small' color='#7c8cff' font_family='monospace'>📄 %s</span>"
+                          % _esc(str(f)))
+            row.pack_start(fl, False, False, 0)
         self.chat_box.pack_start(row, False, False, 0)
         self.chat_box.show_all()
 

@@ -216,11 +216,58 @@ def add_message(agent, text, kind="msg", for_user=False, reasoning=""):
         _emit_user(text)
 
 
+def tool_meta(command, agent=""):
+    """Derive a clear tool name, an emoji and the touched file from a raw command.
+
+    Returns {"tool": str, "emoji": str, "file": str}. Pure, no side effects.
+    """
+    cmd = str(command or "").strip()
+    first = cmd.split()[0] if cmd.split() else ""
+    base = os.path.basename(first) if first else ""
+    low = cmd.lower()
+    file = ""
+    # premiere cible plausible : un chemin absolu ou relatif present dans la commande
+    import re as _re
+    for tok in _re.split(r"\s+", cmd):
+        tok = tok.strip("'\";|&<>()")
+        if not tok or tok.startswith("-"):
+            continue
+        if "/" in tok or tok.endswith((".py", ".sh", ".txt", ".md", ".js", ".kt", ".cs", ".json", ".yaml", ".yml", ".db")):
+            file = tok
+            break
+    # table (mots-cles -> emoji, nom lisible) ; premier match gagne
+    rules = [
+        (("pytest", "unittest", "test"), "🧪", "test"),
+        (("git",), "🌿", "git"),
+        (("gradle", "assemble", "build"), "🔨", "build"),
+        (("adb", "install", "apk"), "📲", "android"),
+        (("curl", "wget", "http"), "🌐", "web"),
+        (("pip", "apt", "npm", "install"), "📦", "install"),
+        (("systemctl", "service", "journalctl"), "⚙️", "service"),
+        (("ps ", "pgrep", "kill", "ss ", "top", "htop"), "📊", "process"),
+        (("cat ", "less", "head ", "tail ", "read", "grep", "rg ", "find ", "search"), "🔎", "lecture"),
+        (("mkdir", "cp ", "mv ", "ln ", "chmod", "gio"), "📁", "fichiers"),
+        (("python", "py ", "python3"), "🐍", "python"),
+        (("node", "npm", "deno", "bun"), "🟢", "node"),
+        (("krita", "kri ", "comfy", "blender", "mesh"), "🎨", "graphique"),
+        (("cd ", "pwd", "ls ", "ls$"), "📂", "navigation"),
+        (("echo", "printf"), "💬", "echo"),
+    ]
+    emoji, tool = "💻", (base or "shell")
+    for keys, em, nm in rules:
+        if any(k in low for k in keys):
+            emoji, tool = em, nm
+            break
+    return {"tool": tool, "emoji": emoji, "file": file}
+
+
 def add_tool_call(agent, command, result=""):
     d = _load()
     cut = int(config.get("limits", "ui_preview", 500))
+    meta = tool_meta(command, agent)
     entry = {"ts": time.time(), "agent": agent, "command": str(command)[:cut],
-             "result": str(result)[:cut]}
+             "result": str(result)[:cut], "tool": meta["tool"], "emoji": meta["emoji"],
+             "file": meta["file"]}
     d["tool_calls"].append(entry)
     d["tool_calls"] = d["tool_calls"][-_max("tool_calls"):]
     _save(d)

@@ -474,6 +474,26 @@ body.recording .suggest, body.recording .orb-sub { display: none; }
   color: var(--dim, #8b90a0);
 }
 
+/* appels d'outil dans la bulle : heure · emoji · outil · commande + fichier */
+.tool-steps { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.tool-row {
+  font-size: 11.5px; line-height: 1.45; color: var(--dim, #8b90a0);
+  padding: 2px 0; border-left: 2px solid rgba(124,140,255,.35); padding-left: 7px;
+}
+.tool-row .tool-head { display: flex; align-items: baseline; gap: 0; flex-wrap: wrap; }
+.tool-row .tool-meta {
+  color: var(--muted); font-weight: 600; flex: 0 0 auto;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+.tool-row .tool-cmd {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--dim, #8b90a0); word-break: break-all; flex: 1 1 auto;
+}
+.tool-row .tool-file {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px;
+  color: var(--accent, #7c8cff); opacity: .85; margin-top: 1px;
+}
+
 .composer textarea {
   flex: 1 1 auto;
   min-width: 0;

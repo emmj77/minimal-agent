@@ -79,6 +79,32 @@
       .map((b) => String(b.text).trim()).filter(Boolean).join('\n\n');
   }
 
+  // hhmm: l'heure locale courte d'un pas d'outil (ts en secondes).
+  function hhmm(ts) {
+    const n = Number(ts) || 0;
+    if (!n) return '';
+    const d = new Date(n * 1000);
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+
+  // toolRow: un appel d'outil — heure, emoji, nom clair, commande brute, fichier touche.
+  function toolRow(step) {
+    const row = el('div', 'tool-row', '');
+    const head = el('div', 'tool-head', '');
+    const t = hhmm(step.ts);
+    const emoji = String(step.emoji || '💻');
+    const name = String(step.tool || step.agent || 'outil');
+    const meta = el('span', 'tool-meta',
+      (t ? t + ' · ' : '') + emoji + ' ' + name + ' · ');
+    const cmd = el('span', 'tool-cmd', String(step.command || '').replace(/\s+/g, ' ').trim());
+    head.appendChild(meta);
+    head.appendChild(cmd);
+    row.appendChild(head);
+    const file = String(step.file || '').trim();
+    if (file) row.appendChild(el('div', 'tool-file', '📄 ' + file));
+    return row;
+  }
+
   /* msgNode(raw, hooks)
      raw   : {role, text, steps, audio, key}
      hooks : {take(raw) -> nom de prise, speak(raw, bouton, prise), copy(texte), toast(mot, nature)} */
@@ -87,6 +113,16 @@
     const role = raw && raw.role === 'user' ? 'user' : 'bot';
     const text = String((raw && raw.text) == null ? '' : raw.text).replace(/\s+$/, '');
     const box = el('div', 'msg ' + role, '');
+
+    const beads = Array.isArray(raw && raw.steps) ? raw.steps : [];
+
+    // les appels d'outil de ce tour : heure, emoji, outil, commande, fichier
+    const toolSteps = beads.filter((b) => b && b.kind === 'tool' && (b.command || b.tool));
+    if (toolSteps.length) {
+      const toolsBox = el('div', 'tool-steps', '');
+      toolSteps.forEach((s) => toolsBox.appendChild(toolRow(s)));
+      box.appendChild(toolsBox);
+    }
 
     const thoughts = thoughtsOf(raw);
     if (thoughts) box.appendChild(thinkWrap(thoughts, false));
@@ -129,5 +165,5 @@
     return box;
   }
 
-  window.ChatView = { ICON: ICON, el: el, esc: esc, mdLite: mdLite, thinkWrap: thinkWrap, msgNode: msgNode };
+  window.ChatView = { ICON: ICON, el: el, esc: esc, mdLite: mdLite, thinkWrap: thinkWrap, msgNode: msgNode, toolRow: toolRow };
 }());

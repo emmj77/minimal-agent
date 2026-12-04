@@ -48,14 +48,36 @@ def _version():
         return "ma"
 
 
-def _thread(msgs):
-    """Messages -> the thread the phone draws: role user/assistant, steps kept per turn."""
+def _thread(msgs, tool_calls=None):
+    """Messages -> the thread the phone draws: role user/assistant, steps kept per turn.
+
+    Tool calls are attached to the assistant message that immediately follows them
+    (chronologically), so the phone can draw them inside that reply's bubble.
+    """
+    calls = sorted((tool_calls or []), key=lambda t: t.get("ts", 0))
     out = []
+    used = set()
     for m in msgs:
         role = "user" if (m.get("kind") == "from_user" or m.get("agent") == "moi") else "assistant"
         item = {"role": role, "text": m.get("text", ""), "ts": m.get("ts", 0)}
         if m.get("reasoning"):
             item["reasoning"] = m["reasoning"]
+        # pour un message assistant, ramasse les appels d'outil posterieurs au message
+        # precedent et anterieurs (ou egaux) a celui-ci
+        if role == "assistant":
+            steps = []
+            mts = m.get("ts", 0)
+            for c in calls:
+                if id(c) in used:
+                    continue
+                if c.get("ts", 0) <= mts:
+                    steps.append({"kind": "tool", "ts": c.get("ts", 0),
+                                  "agent": c.get("agent", ""), "command": c.get("command", ""),
+                                  "tool": c.get("tool", ""), "emoji": c.get("emoji", ""),
+                                  "file": c.get("file", "")})
+                    used.add(id(c))
+            if steps:
+                item["steps"] = steps
         out.append(item)
     return out
 
@@ -65,7 +87,9 @@ def _timeline(d, msgs):
     out = []
     for t in (d.get("tool_calls") or [])[-40:]:
         out.append({"agent": t.get("agent", ""), "command": t.get("command", ""),
-                    "result": t.get("result", ""), "ts": t.get("ts", 0)})
+                    "result": t.get("result", ""), "ts": t.get("ts", 0),
+                    "tool": t.get("tool", ""), "emoji": t.get("emoji", ""),
+                    "file": t.get("file", ""), "kind": "tool"})
     return out
 
 
@@ -149,10 +173,12 @@ def _state():
         "board": _board_cached(),
         "engines": engines,
         "head": {"sections": _head_sections(d)},
-        "thread": _thread(msgs),
+        "thread": _thread(msgs, d.get("tool_calls")),
         "spoken": {},
         "speaking": bool(d.get("speaking")),
-        "terminal": {"feed": [{"kind": t.get("agent", ""), "text": t.get("command", "")}
+        "terminal": {"feed": [{"kind": t.get("agent", ""), "text": t.get("command", ""),
+                               "ts": t.get("ts", 0), "tool": t.get("tool", ""),
+                               "emoji": t.get("emoji", ""), "file": t.get("file", "")}
                               for t in (d.get("tool_calls") or [])[-40:]]},
     }
 
@@ -161,7 +187,7 @@ def _lite():
     d = ui._load()
     msgs = d.get("messages") or []
     return {
-        "thread": _thread(msgs),
+        "thread": _thread(msgs, d.get("tool_calls")),
         "timeline": _timeline(d, msgs),
         "thinking": {"text": (d.get("streaming") or d.get("reasoning") or "")},
         "journal": [{"kind": t.get("agent", ""), "text": t.get("command", "")}

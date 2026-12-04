@@ -758,13 +758,26 @@
       row.className = 'tool-chip';
       const nm = document.createElement('span');
       nm.className = 'tool-owner';
-      nm.textContent = (f.kind || 'outil');
+      // heure · emoji · nom clair de l'outil
+      const hh = (() => { const n = Number(f.ts) || 0; if (!n) return '';
+        const d = new Date(n * 1000);
+        return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); })();
+      const emoji = f.emoji || '';
+      const tool = f.tool || f.kind || 'outil';
+      nm.textContent = [(hh || ''), (emoji ? emoji + ' ' : '') + tool].filter(Boolean).join(' ');
       const tx = document.createElement('span');
       tx.className = 'tool-cmd';
       const cmd = String(f.text || '').replace(/\s+/g, ' ').trim();
       tx.textContent = cmd.length > 42 ? cmd.slice(0, 42) + '…' : cmd;
       row.appendChild(nm);
       row.appendChild(tx);
+      if (f.file) {
+        const fl = document.createElement('span');
+        fl.className = 'tool-file';
+        fl.textContent = '📄 ' + String(f.file).split('/').pop();
+        fl.title = f.file;
+        row.appendChild(fl);
+      }
       box.appendChild(row);
     });
     box.classList.remove('hidden');

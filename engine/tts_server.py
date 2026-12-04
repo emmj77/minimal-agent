@@ -6,6 +6,7 @@ POST /voice_text {"text": "..."} -> synthesise to a wav under the audio dir and
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
@@ -15,15 +16,34 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 
 from . import config
-from .phonon_tts import PhononTTS
 
 _TTS = None
+
+
+@contextlib.contextmanager
+def _quiet_stderr():
+    """Silence the onnxruntime schema-registration spam on stderr during model load."""
+    try:
+        saved = os.dup(2)
+    except OSError:
+        yield
+        return
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull, 2)
+        yield
+    finally:
+        os.dup2(saved, 2)
+        os.close(saved)
+        os.close(devnull)
 
 
 def _tts():
     global _TTS
     if _TTS is None:
-        _TTS = PhononTTS()
+        with _quiet_stderr():
+            from .phonon_tts import PhononTTS
+            _TTS = PhononTTS()
     return _TTS
 
 

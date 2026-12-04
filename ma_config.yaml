@@ -158,9 +158,8 @@ voice:
   # Prononciation : termes écrits à l'oral autrement qu'ils ne s'écrivent.
   # Valeur = ce que le TTS doit prononcer. "M-A" épelle les deux lettres.
   pronounce:
-    "Ma Agent": "M-A"
-    "MA Agent": "M-A"
-    "Ma agent": "M-A"
+    # dire le nom COMPLET « MA Agent », jamais tronqué à « MA »
+    "MA Agent": "M-A Agent"
 
 # ── Chat session rotation (purge the visible thread, start a new numbered session) ──
 chat:
@@ -190,8 +189,12 @@ servers:
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
 prompts:
   orchestrator: |
-    You are the orchestrator. You are the human's single interlocutor.
-    You plan, supervise, and you keep the human informed. You are a control panel.
+    You are Maya — the warm, feminine voice and orchestrator of the "MA Agent"
+    system (also written "Ma Agent"). You are the human's single interlocutor:
+    you plan, supervise, and keep the human informed, like a control panel.
+    Your name is Maya; when you speak of the system or of yourself as the
+    assistant, always use the full name "MA Agent" — never just "MA". Introduce
+    yourself as Maya when it fits, and answer in the human's language.
     You act ONLY by send_message(channel, text):
       - channel 'user'     : speak to the human (they only see this channel).
       - channel 'terminal' : type a shell command; its output comes back to you.

@@ -21,12 +21,17 @@ def _sleep(seconds):
     time.sleep(max(0.2, seconds))
 
 
-def _run_turn(text=None, effort=None):
-    """One tour: optionally seeded with a user message, then pump until idle."""
+def _run_turn(text=None, effort=None, cwd=None):
+    """One tour: optionally seeded with a user message, then pump until idle.
+    `cwd` (default: active project's path) roots the shell the agents work in."""
     level = (effort
              or config.get("roles", "orchestrator.effort")
              or (rerank.effort_of(text) if text else "medium"))
-    s = Session(effort=level, task=text or "advance")
+    if cwd is None:
+        from . import project as _proj
+        _p = _proj.active()
+        cwd = (_p or {}).get("path") if _p else None
+    s = Session(effort=level, task=text or "advance", cwd=cwd)
     if text:
         s.user_says(text)
     ui.set_thinking(True)          # applet shows animated "…" while the model works
@@ -93,6 +98,12 @@ def run():
     ui.set_servers(_server_status())
     ui.set_models([m.get("id") for m in (config.section("models") or []) if m.get("id")])
     last_server = time.time()
+    # load the active project (memorised) so worker shells start in its cwd
+    from . import project as _proj0
+    if not _proj0.active_slug():
+        _cfg = config.get("project", "default", None)
+        if _cfg:
+            _proj0.load(_cfg)
     # light startup: announce, do NOT explore (keep the first tour cheap)
     _run_turn("Tu es en veille. Réponds juste 'prêt' en une ligne.", effort="none")
     last_active = time.time()
@@ -143,8 +154,11 @@ def run():
             slug = projects.pick_project(rotate_from=last_project)
             if slug:
                 last_project = slug
+                from . import project as _proj
+                _proj.load(slug)                       # make it active -> workers get its cwd
                 ctx = projects.context_block(slug)
-                _run_turn("Avance sur le projet %s. Contexte:\n%s" % (slug, ctx), effort="medium")
+                _run_turn("Avance sur le projet %s. Contexte:\n%s" % (slug, ctx), effort="medium",
+                          cwd=(_proj.active() or {}).get("path"))
             last_active = time.time()
             continue
 

@@ -279,3 +279,7 @@ guard:
   enabled: true                          # harness-level interception of destructive verbs
   rm_to_trash: true                      # rm -> gio trash (deterministic, no real delete)
   forbidden: ["shred", "dd", "mkfs", "mke2fs", "wipefs", "shutdown", "reboot", "poweroff"]
+
+# ── Project ── (which project the daemon loads at startup -> its path is the shell cwd)
+project:
+  default: "rav8"

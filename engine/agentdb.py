@@ -100,7 +100,7 @@ def project_get(slug):
     if not r:
         return None
     return {"id": r[0], "slug": r[1], "name": r[2], "description": r[3],
-            "rules": json.loads(r[4] or "{}")}
+            "rules": json.loads(r[4] or "{}"), "path": json.loads(r[4] or "{}").get("path")}
 
 
 def projects_all():

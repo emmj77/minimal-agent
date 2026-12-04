@@ -220,6 +220,35 @@ class Agent:
         return {"text": "", "trace": trace, "done": False, "bounded": True}
 
     # ── routing one emitted message ──
+    def _tunnel_gate(self, tool, text_preview=""):
+        """Before running an action: if this worker has an active tunnel and `tool` is not part
+        of the current step, REFUSE (return an error dict). Returns None when allowed."""
+        from . import tunnel as _tun
+        st = _tun.state(self.name)
+        if st["done"] or not st.get("step_no"):
+            return None
+        allowed = st["tools"]
+        if allowed and tool not in allowed:
+            return {"status": "fault",
+                    "result": "tunnel refuses: '%s' is not part of step %s (allowed: %s)"
+                              % (tool, st["step_no"], ", ".join(allowed))}
+        return None
+
+    def _tunnel_close(self, tool, shape):
+        """After a successful action: try to close the tunnel step on its proof. Returns a short
+        note to append to the result (advance or stay), or ''."""
+        from . import tunnel as _tun
+        st = _tun.state(self.name)
+        if st["done"] or not st.get("step_no"):
+            return ""
+        r = _tun.close(self.name, tool, shape)
+        if r.get("ok"):
+            if r.get("done"):
+                return "\n[tunnel: COMPLETE — all steps done]"
+            return "\n[tunnel: step %s opens — next: %s]" % (
+                r.get("at"), _tun.state(self.name).get("text", ""))
+        return "\n[tunnel: step stays — %s]" % r.get("refused", "proof not met")
+
     def _act(self, args):
         channel = str(args.get("channel", "")).strip()
         text = str(args.get("text", ""))
@@ -230,15 +259,37 @@ class Agent:
             return self._gmail_act(text)
 
         if channel == "tool":
-            return self._tool_act(text)
+            # tunnel gate: refuse a tool that is not part of the current step
+            tname = (text or "").strip().split(None, 1)[0] if text.strip() else ""
+            gate = self._tunnel_gate(tname)
+            if gate:
+                return gate
+            res = self._tool_act(text)
+            # tunnel close: advance on proof
+            note = self._tunnel_close(tname, {"status": res.get("status"), "result": res.get("result", "")})
+            if note:
+                res["result"] = (res.get("result", "") or "") + note
+            return res
 
         if channel == "note":
+            # tunnel gate: if the active step does not include 'note', refuse
+            gate = self._tunnel_gate("note")
+            if gate:
+                return gate
             # the model's OWN sticky note: it decides something matters and must persist
             # (its raw history is windowed away). Written into the cached STABLE block.
             ok = memory.add_note(text, who=self.name)
-            return {"status": "ok", "result": "note saved" if ok else "note ignored (dup/empty)"}
+            res = {"status": "ok", "result": "note saved" if ok else "note ignored (dup/empty)"}
+            note = self._tunnel_close("note", {"status": "ok", "result": res["result"]})
+            if note:
+                res["result"] += note
+            return res
 
         if channel == busmod.TERMINAL:
+            # tunnel gate: if the active step does not include 'terminal', refuse
+            gate = self._tunnel_gate("terminal")
+            if gate:
+                return gate
             is_worker = (self.role == "worker" or str(self.name).startswith("worker"))
             term = shell.terminal(self.cwd, key=self.name,
                                   sandbox=project.shell_sandbox(is_worker, self.name))
@@ -256,8 +307,11 @@ class Agent:
             lp = int(config.get("limits", "log_preview", 500))
             db.log_event(self.session, self.name, "terminal", text + "\n=> " + out_text[:lp])
             ui.end_tool_call(tid, out_text, dur=time.time() - t0)   # freeze final duration
+            # tunnel close: advance the step if the proof is in the result
+            note = self._tunnel_close("terminal", {"status": "ok" if res["exit"] == 0 else "error",
+                                                    "result": out_text})
             # terminal output is the synchronous TOOL RESULT (no self re-wake loop).
-            return {"status": "ok", "result": filtered, "exit": res["exit"],
+            return {"status": "ok", "result": filtered + note, "exit": res["exit"],
                     "filtered": kept, "total": total}
 
         if channel == busmod.USER:

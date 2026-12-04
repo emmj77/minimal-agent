@@ -4,7 +4,7 @@ here at build time — fixed text in config, what moves built at runtime.
 """
 import os
 
-from . import codemap, config, memory, model, project, rerank, skills, stats, todo
+from . import codemap, config, memory, model, project, rerank, skills, stats, todo, tunnel
 from . import runtime
 
 
@@ -118,6 +118,11 @@ def _volatile_fn(servers, worker=None):
                 stable.append("INTENT ANCHOR (stay on target, do not drift):\n" + gb)
         # ── VOLATILE part (moves every call): system load, servers, totals, clock ──
         vol = []
+        # active tunnel: the deterministic flow compass (moves when the step advances)
+        if worker is not None:
+            tb = tunnel.block(worker)
+            if tb:
+                vol.append(tb)
         info = {}
         try:
             info = stats.system_info(servers) or {}
@@ -223,7 +228,12 @@ def _worker_tool_block(name):
     tasks = todo.tasks(name)
     if not tasks:
         return "(no tasks)"
+    # if a tunnel step is active, the toolset IS the step's tools (nothing else is legal)
+    tset = tunnel.toolset(name)
     picked = rerank.pick_tools(_worker_tasks_text(name))
+    if tset:
+        picked = [p for p in (picked or []) if p["name"] in tset] or \
+                 [{"id": "", "name": t, "description": "(tunnel step tool)"} for t in tset]
     if not picked:
         return "(search state/tool.db by keyword)"
     cut = int(config.get("limits", "tool_desc_preview", 80))

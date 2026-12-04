@@ -37,11 +37,11 @@ def _path(worker, number):
     return os.path.join(_wdir(worker), "todo_worker_%02d.yaml" % int(number))
 
 
-def create(worker, title, skill=0, number=None, model=None, effort=None):
+def create(worker, title, skill=0, number=None, model=None, effort=None, tunnel=None):
     """Author a bounded task file for `worker`. Returns its number.
 
-    Template: skill / title(<=60) / model / effort / status. `model` and `effort` are
-    optional (omitted -> the worker keeps its role defaults)."""
+    Template: skill / title(<=60) / model / effort / status. `model`, `effort` and `tunnel`
+    are optional (omitted -> the worker keeps its role defaults, no tunnel)."""
     if number is None:
         number = 1
         while os.path.exists(_path(worker, number)):
@@ -52,6 +52,8 @@ def create(worker, title, skill=0, number=None, model=None, effort=None):
         data["model"] = model
     if effort:
         data["effort"] = effort
+    if tunnel:
+        data["tunnel"] = str(tunnel)
     data["status"] = "todo"
     with open(_path(worker, number), "w", encoding="utf-8") as fh:
         yaml.safe_dump(data, fh, allow_unicode=True, sort_keys=False)
@@ -73,6 +75,14 @@ def _scan(worker):
 
 def tasks(worker):
     return [d for _, d in _scan(worker)]
+
+
+def tunnel_of(worker):
+    """The tunnel name declared on the worker's open task (first not-done), or None."""
+    for d in tasks(worker):
+        if str(d.get("status", "todo")) != "done" and d.get("tunnel"):
+            return str(d["tunnel"])
+    return None
 
 
 def workers_with_tasks():

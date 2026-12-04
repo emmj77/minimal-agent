@@ -13,7 +13,7 @@ No 'delegate' message, no synchronous call: the todo folder IS the delegation ch
 import time
 
 from . import bus as busmod
-from . import roles, shell, todo, ui
+from . import roles, shell, todo, tunnel, ui
 from . import config
 
 BUS = busmod.BUS
@@ -89,6 +89,13 @@ class Session:
         for name in todo.workers_with_tasks():
             if name in self.workers:
                 continue
+            # attach the tunnel declared on the worker's open task (start it at step 1)
+            tname = todo.tunnel_of(name)
+            if tname:
+                try:
+                    tunnel.start(name, tname)
+                except Exception:
+                    pass
             self.workers[name] = roles.make_worker(name, cwd=self.cwd, session=self.session_id)
             self.workers[name].wake(incoming_text="Commence tes taches.", sender="orchestrator")
             launched = True

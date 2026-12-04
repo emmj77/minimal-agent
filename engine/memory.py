@@ -44,6 +44,30 @@ def _summary_of(text):
         return ""
 
 
+def add_note(text, who="agent"):
+    """Append a sticky note the model wrote ITSELF (no summarizer call). The model decides
+    what is worth keeping because it knows its own history won't survive. One line, deduped
+    against the last note; keeps the last N. This is the deliberate counterpart of add()."""
+    if not text or not text.strip():
+        return False
+    line = " ".join(text.strip().split())          # collapse newlines -> single line
+    if len(line) > 240:
+        line = line[:237] + "..."
+    entry = "- [%s] %s" % (who, line)
+    p = _path()
+    lines = []
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as fh:
+            lines = [ln for ln in fh.read().splitlines() if ln.strip()]
+    if lines and lines[-1].endswith(line):
+        return False                                # same note repeated -> skip
+    lines.append(entry)
+    lines = lines[-_max_lines():]
+    with open(p, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    return True
+
+
 def add(text, who="orchestrator"):
     """Summarise `text` to one line and append it to the rolling window (drop top beyond max)."""
     if not text or not text.strip():

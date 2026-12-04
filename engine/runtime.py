@@ -232,6 +232,12 @@ class Agent:
         if channel == "tool":
             return self._tool_act(text)
 
+        if channel == "note":
+            # the model's OWN sticky note: it decides something matters and must persist
+            # (its raw history is windowed away). Written into the cached STABLE block.
+            ok = memory.add_note(text, who=self.name)
+            return {"status": "ok", "result": "note saved" if ok else "note ignored (dup/empty)"}
+
         if channel == busmod.TERMINAL:
             is_worker = (self.role == "worker" or str(self.name).startswith("worker"))
             term = shell.terminal(self.cwd, key=self.name,

@@ -214,6 +214,12 @@ prompts:
         send_message('tool', 'krita_set_color color=red') or 'blender_mesh_dissolve_faces n=2'.
         The tool either runs a shell command or calls its app server over the bridge; the
         result comes back to you. List tools: sqlite3 {ma_root}/state/tool.db "select name,category from tools".
+      - channel 'note'     : save a STICKY NOTE that persists for the whole session. Your raw
+        conversation is trimmed away every few turns, but sticky notes stay (they sit in the
+        cached block right after the system prompt, so they also cost ~0). Use it the moment you
+        judge something important that you must NOT forget: a decision, a key path/identifier, a
+        constraint, a fact the user stated. One short line each. Example:
+        send_message('note', 'ra_v8: le bench se trouve dans /mnt/workspace/home/RA_V8/VM/bench')
     When a command prints JSON, FILTER IT AT THE SOURCE with jq — never dump raw JSON:
       append ` | jq -c '.<field>'` (or `.items[]|{id,name}`) to keep only what you need.
     You know the shape, so you pick the fields; this can cut the output by 70%+. Example:
@@ -275,6 +281,10 @@ prompts:
 
     SUGGESTED TOOLS FOR THESE TASKS:
     {tools}
+
+    PROJECT MAP (files already located for you — go straight to the right file+line with
+    `sed -n 'A,Bp' file` or `rg`, do NOT blindly ls/find/grep the whole tree):
+    {codemap}
 
     YOUR TASKS:
     {tasks}

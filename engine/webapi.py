@@ -71,10 +71,15 @@ def _thread(msgs, tool_calls=None):
                 if id(c) in used:
                     continue
                 if c.get("ts", 0) <= mts:
+                    meta = {"tool": c.get("tool", ""), "emoji": c.get("emoji", ""),
+                            "file": c.get("file", "")}
+                    if not (meta["tool"] and meta["emoji"]):
+                        # vieux event sans meta : on la derive a la volee
+                        meta = ui.tool_meta(c.get("command", ""), c.get("agent", ""))
                     steps.append({"kind": "tool", "ts": c.get("ts", 0),
                                   "agent": c.get("agent", ""), "command": c.get("command", ""),
-                                  "tool": c.get("tool", ""), "emoji": c.get("emoji", ""),
-                                  "file": c.get("file", "")})
+                                  "tool": meta["tool"], "emoji": meta["emoji"],
+                                  "file": meta["file"]})
                     used.add(id(c))
             if steps:
                 item["steps"] = steps
@@ -82,14 +87,31 @@ def _thread(msgs, tool_calls=None):
     return out
 
 
+def _enrich(t):
+    """Return {tool, emoji, file} for a tool_call, deriving from the command if the
+    stored event predates those fields."""
+    tool, emoji, file = t.get("tool", ""), t.get("emoji", ""), t.get("file", "")
+    if not (tool and emoji):
+        meta = ui.tool_meta(t.get("command", ""), t.get("agent", ""))
+        tool, emoji, file = meta["tool"], meta["emoji"], meta["file"]
+    return {"tool": tool, "emoji": emoji, "file": file}
+
+
+def _feed_row(t):
+    """One terminal-feed entry: agent, command, time, and derived tool meta."""
+    m = _enrich(t)
+    return {"kind": t.get("agent", ""), "text": t.get("command", ""),
+            "ts": t.get("ts", 0), "tool": m["tool"], "emoji": m["emoji"], "file": m["file"]}
+
+
 def _timeline(d, msgs):
     """Recent tool calls, in the shape the phone's timeline reads."""
     out = []
     for t in (d.get("tool_calls") or [])[-40:]:
+        m = _enrich(t)
         out.append({"agent": t.get("agent", ""), "command": t.get("command", ""),
                     "result": t.get("result", ""), "ts": t.get("ts", 0),
-                    "tool": t.get("tool", ""), "emoji": t.get("emoji", ""),
-                    "file": t.get("file", ""), "kind": "tool"})
+                    "tool": m["tool"], "emoji": m["emoji"], "file": m["file"], "kind": "tool"})
     return out
 
 
@@ -176,10 +198,7 @@ def _state():
         "thread": _thread(msgs, d.get("tool_calls")),
         "spoken": {},
         "speaking": bool(d.get("speaking")),
-        "terminal": {"feed": [{"kind": t.get("agent", ""), "text": t.get("command", ""),
-                               "ts": t.get("ts", 0), "tool": t.get("tool", ""),
-                               "emoji": t.get("emoji", ""), "file": t.get("file", "")}
-                              for t in (d.get("tool_calls") or [])[-40:]]},
+        "terminal": {"feed": [_feed_row(t) for t in (d.get("tool_calls") or [])[-40:]]},
     }
 
 

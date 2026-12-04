@@ -280,6 +280,8 @@ class Panel(Gtk.Window):
         self.chat_box.set_margin_top(4)
         chat_scroll.add(self.chat_box)
         self.chat_scroll = chat_scroll
+        self._chat_pos = 0.0             # saved scroll offset (restored when coming back to Discussion)
+        self._chat_near_bottom = True
         self.notebook.append_page(chat_scroll, Gtk.Label(label="Discussion"))
 
         # Réglages tab (all the knobs)
@@ -332,7 +334,9 @@ class Panel(Gtk.Window):
         self.info_box.set_margin_end(8)
         self.info_box.set_margin_top(8)
         info_scroll.add(self.info_box)
+        self.info_scroll = info_scroll          # real notebook page widget (NOT info_box.get_parent(), which is the internal viewport -> page_num -1)
         self.notebook.append_page(info_scroll, Gtk.Label(label="Info"))
+        self._info_at = 0.0
         self._render_info()
 
         # ── fixed compose bar (always visible) ──
@@ -729,23 +733,46 @@ class Panel(Gtk.Window):
         self.info_box.show_all()
 
     def _on_page_switch(self, _nb, _page, page_num):
-        """Render the Info tab the instant the user switches to it (no 3s wait)."""
+        """On tab switch: refresh Info the instant it is shown; save/restore the chat
+        scroll so returning to Discussion keeps the position instead of jumping to top."""
         try:
-            info_idx = self.notebook.page_num(self.info_box.get_parent())
+            chat_idx = self.notebook.page_num(self.chat_scroll)
+            info_idx = self.notebook.page_num(self.info_scroll)
+            prev = getattr(self, "_cur_page", chat_idx)
+            # leaving Discussion -> remember the exact offset now (before GTK hides/resets it)
+            if prev == chat_idx and page_num != chat_idx:
+                adj = self.chat_scroll.get_vadjustment()
+                if adj:
+                    self._chat_pos = adj.get_value()
+                    self._chat_near_bottom = (
+                        adj.get_upper() - adj.get_page_size() - adj.get_value()) < 40
+            self._cur_page = page_num
             if page_num == info_idx:
                 self._info_at = __import__("time").time()
                 self._render_info()
+            elif page_num == chat_idx:
+                GLib.idle_add(self._restore_chat_scroll)
         except Exception:
             pass
         return False
 
+    def _restore_chat_scroll(self):
+        """Put the Discussion view back where the user left it (bottom if they were at it)."""
+        adj = self.chat_scroll.get_vadjustment()
+        if adj:
+            if getattr(self, "_chat_near_bottom", True):
+                adj.set_value(adj.get_upper() - adj.get_page_size())
+            else:
+                adj.set_value(min(self._chat_pos, adj.get_upper() - adj.get_page_size()))
+        return False
+
     def _tick_info(self):
-        """Dedicated Info refresh: repaint only while the Info tab is visible (avoids
-        nvidia-smi churn otherwise), every INFO_MS. Independent of _tick, so a stuck
-        tool call can never freeze the Info page again."""
+        """Dedicated Info refresh every INFO_MS, only while the Info tab is visible (avoids
+        needless nvidia-smi churn). Uses self.info_scroll — the REAL notebook page. The old
+        code used info_box.get_parent(), which is the ScrolledWindow's internal viewport, so
+        page_num() returned -1 and the Info page never repainted (frozen on startup values)."""
         try:
-            info_idx = self.notebook.page_num(self.info_box.get_parent())
-            if self.notebook.get_current_page() == info_idx:
+            if self.notebook.get_current_page() == self.notebook.page_num(self.info_scroll):
                 self._info_at = __import__("time").time()
                 self._render_info()
         except Exception:

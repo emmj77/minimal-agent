@@ -1,0 +1,13 @@
+[Unit]
+Description=MA - TTS mouth (Phonon engine over HTTP, :8092)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/moussa/Documents/MINIMAL_AGENT
+ExecStart=/usr/bin/python3 -m engine.tts_server
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

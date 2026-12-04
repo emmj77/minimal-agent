@@ -179,6 +179,8 @@ vision:
 servers:
   liste:
     - {name: llama-local, port: 8091}
+    - {name: ma-asr,     port: 8084}
+    - {name: ma-tts,     port: 8092}
     - {name: comfyui,    port: 8188}
     - {name: krita,      proc: krita}
     - {name: blender,    proc: blender}

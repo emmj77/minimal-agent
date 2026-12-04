@@ -1,0 +1,13 @@
+[Unit]
+Description=MA - web API and board (:8771)
+After=network.target ma-models.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/moussa/Documents/MINIMAL_AGENT
+ExecStart=/usr/bin/python3 -m engine.webapi
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

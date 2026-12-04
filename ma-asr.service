@@ -1,0 +1,13 @@
+[Unit]
+Description=MA - ASR ear (nemo-speech, parakeet-tdt, :8084)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/moussa
+ExecStart=/home/moussa/Applications/NeMo-Speech.cpp/build/cuda-server/bin/nemo-speech serve --asr-model /home/moussa/Applications/NeMo-Speech.cpp/models/parakeet-tdt-0.6b-v3.q8_0.gguf --host 127.0.0.1 --port 8084
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

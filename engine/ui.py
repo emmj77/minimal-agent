@@ -143,9 +143,14 @@ def set_orchestrator(model, provider):
 
 
 def set_thinking(flag):
-    """Toggle the 'model is thinking/writing' indicator the applet shows as animated …"""
+    """Toggle the 'model is thinking/writing' indicator the applet shows as animated … .
+    When thinking goes False the live reasoning/streaming buffers are cleared too — else a
+    leftover chain-of-thought keeps being served as the 'thinking' text and looks stuck."""
     d = _load()
     d["thinking"] = bool(flag)
+    if not flag:
+        d["reasoning"] = ""
+        d["streaming"] = ""
     _save(d)
 
 

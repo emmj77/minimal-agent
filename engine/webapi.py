@@ -21,12 +21,15 @@ Run:  python3 -m engine.webapi        (port from config web.port, default 8771)
 """
 import json
 import os
+import hmac
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 from . import agentdb, config, project, ui
+
+MAX_BODY = 1 << 20   # 1 MiB : plafond du corps POST (aucune requête légitime ne le dépasse)
 
 # how long a user_say waits for the orchestrator's reply before returning what it has
 _REPLY_TIMEOUT = float(config.get("web", "reply_timeout_s", 170))
@@ -268,7 +271,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not got:
             q = parse_qs(urlparse(self.path).query)
             got = (q.get("token") or [""])[0]
-        return got == want
+        return hmac.compare_digest(got.encode("utf-8"), want.encode("utf-8"))
 
     def _send(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -322,6 +325,8 @@ class _Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         try:
             n = int(self.headers.get("Content-Length", 0))
+            if n < 0 or n > MAX_BODY:            # plafond : un client du tailnet ne peut pas forcer une grosse alloc
+                return self._send(413, {"ok": False, "error": "body too large"})
             raw = self.rfile.read(n) if n else b"{}"
             obj = json.loads(raw.decode("utf-8") or "{}")
         except Exception as e:

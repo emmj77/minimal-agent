@@ -764,7 +764,11 @@ class ChatActivity : Activity() {
 
   override fun onNewIntent(intent: Intent?) {
     super.onNewIntent(intent)
-    if (intent?.getBooleanExtra("record", false) == true) {
+    // record=true n'est jamais émis par l'app : un intent externe pourrait s'en servir
+    // pour activer le micro en douce. On ne l'honore QUE si l'utilisateur a déjà accordé
+    // RECORD_AUDIO (jamais de prompt ni d'enregistrement déclenché depuis l'extérieur).
+    if (intent?.getBooleanExtra("record", false) == true &&
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
       runOnUiThread { JsApi().startVoice() }
     }
   }

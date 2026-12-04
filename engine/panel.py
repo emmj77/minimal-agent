@@ -178,8 +178,9 @@ def _apply_dark_theme():
     provider = _Gtk.CssProvider()
     provider.load_from_data(DARK_CSS)
     screen = Gdk.Screen.get_default()
-    _Gtk.StyleContext.add_provider_for_screen(
-        screen, provider, _Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    if screen is not None:
+        _Gtk.StyleContext.add_provider_for_screen(
+            screen, provider, _Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
 class Panel(Gtk.Window):

@@ -98,7 +98,7 @@ def _thread(msgs, tool_calls=None):
                     if not (meta["tool"] and meta["emoji"]):
                         # vieux event sans meta : on la derive a la volee
                         meta = ui.tool_meta(c.get("command", ""), c.get("agent", ""))
-                    steps.append({"kind": "tool", "ts": c.get("ts", 0),
+                    steps.append({"kind": "tool", "ts": c.get("ts", 0), "dur": c.get("dur"),
                                   "agent": c.get("agent", ""), "command": c.get("command", ""),
                                   "tool": meta["tool"], "emoji": meta["emoji"],
                                   "file": meta["file"]})
@@ -123,7 +123,8 @@ def _feed_row(t):
     """One terminal-feed entry: agent, command, time, and derived tool meta."""
     m = _enrich(t)
     return {"kind": t.get("agent", ""), "text": t.get("command", ""),
-            "ts": t.get("ts", 0), "tool": m["tool"], "emoji": m["emoji"], "file": m["file"]}
+            "ts": t.get("ts", 0), "dur": t.get("dur"),
+            "tool": m["tool"], "emoji": m["emoji"], "file": m["file"]}
 
 
 def _timeline(d, msgs):
@@ -132,7 +133,7 @@ def _timeline(d, msgs):
     for t in (d.get("tool_calls") or [])[-40:]:
         m = _enrich(t)
         out.append({"agent": t.get("agent", ""), "command": t.get("command", ""),
-                    "result": t.get("result", ""), "ts": t.get("ts", 0),
+                    "result": t.get("result", ""), "ts": t.get("ts", 0), "dur": t.get("dur"),
                     "tool": m["tool"], "emoji": m["emoji"], "file": m["file"], "kind": "tool"})
     return out
 
@@ -335,10 +336,11 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def _authorized(self):
-        """Token gate. If web.token is empty/unset, the door is open (current behaviour).
-        Otherwise the caller must send header 'X-Token: <token>' (or ?token= on GET).
-        The Android app does not send it yet, so keep web.token empty until it does."""
-        want = str(config.get("web", "token", "") or "")
+        """Token gate. The token is read from .env by its secret name (web.secret,
+        default 'ma_web_token') — never stored in the versioned ma_config. If unset/empty,
+        the door is open. Otherwise the caller must send 'X-Token: <token>' (or ?token=)."""
+        name = str(config.get("web", "secret", "ma_web_token") or "")
+        want = str(config.secret(name, "") or "") if name else ""
         if not want:
             return True
         got = self.headers.get("X-Token", "")

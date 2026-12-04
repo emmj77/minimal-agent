@@ -79,23 +79,25 @@
       .map((b) => String(b.text).trim()).filter(Boolean).join('\n\n');
   }
 
-  // hhmm: l'heure locale courte d'un pas d'outil (ts en secondes).
+  // hhmm: l'heure locale précise d'un pas d'outil (ts en secondes) — HH:MM:SS.
   function hhmm(ts) {
     const n = Number(ts) || 0;
     if (!n) return '';
     const d = new Date(n * 1000);
-    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2)
+      + ':' + ('0' + d.getSeconds()).slice(-2);
   }
 
-  // toolRow: un appel d'outil — heure, emoji, nom clair, commande brute, fichier touche.
+  // toolRow: un appel d'outil — heure, emoji, nom clair, (durée), commande brute, fichier.
   function toolRow(step) {
     const row = el('div', 'tool-row', '');
     const head = el('div', 'tool-head', '');
     const t = hhmm(step.ts);
     const emoji = String(step.emoji || '💻');
     const name = String(step.tool || step.agent || 'outil');
+    const dur = (step.dur != null && !isNaN(Number(step.dur))) ? ' (' + Number(step.dur).toFixed(1) + 's)' : '';
     const meta = el('span', 'tool-meta',
-      (t ? t + ' · ' : '') + emoji + ' ' + name + ' · ');
+      (t ? t + ' · ' : '') + emoji + ' ' + name + dur + ' · ');
     const cmd = el('span', 'tool-cmd', String(step.command || '').replace(/\s+/g, ' ').trim());
     head.appendChild(meta);
     head.appendChild(cmd);

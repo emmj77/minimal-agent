@@ -784,17 +784,22 @@ class Panel(Gtk.Window):
     def _add_tool_bubble(self, data):
         row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         row.set_halign(Gtk.Align.START)
-        # heure · emoji · nom clair de l'outil · commande brute
+        # heure · emoji · nom clair de l'outil · (durée) · commande brute
         ts = data.get("ts") or 0
         try:
-            hh = time.strftime("%H:%M", time.localtime(float(ts))) if ts else ""
+            hh = time.strftime("%H:%M:%S", time.localtime(float(ts))) if ts else ""
         except Exception:
             hh = ""
+        dur = data.get("dur")
+        try:
+            dur_s = " (%.1fs)" % float(dur) if dur is not None else ""
+        except Exception:
+            dur_s = ""
         emoji = data.get("emoji") or "💻"
         tool = data.get("tool") or "outil"
         agent = str(data.get("agent") or "")
         who = "Maya" if agent == "orchestrator" else agent
-        head = " ".join(x for x in [emoji + " " + tool, who] if x)
+        head = " ".join(x for x in [emoji + " " + tool, who + dur_s] if x)
         meta = " ".join(x for x in [hh, head] if x)
         lbl = Gtk.Label(xalign=0)
         lbl.set_line_wrap(True)

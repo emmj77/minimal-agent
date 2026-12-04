@@ -261,13 +261,15 @@ def tool_meta(command, agent=""):
     return {"tool": tool, "emoji": emoji, "file": file}
 
 
-def add_tool_call(agent, command, result=""):
+def add_tool_call(agent, command, result="", ts=None, dur=None):
     d = _load()
     cut = int(config.get("limits", "ui_preview", 500))
     meta = tool_meta(command, agent)
-    entry = {"ts": time.time(), "agent": agent, "command": str(command)[:cut],
+    entry = {"ts": float(ts) if ts else time.time(), "agent": agent, "command": str(command)[:cut],
              "result": str(result)[:cut], "tool": meta["tool"], "emoji": meta["emoji"],
              "file": meta["file"]}
+    if dur is not None:                     # real wall-clock duration (covers sleep/long shell)
+        entry["dur"] = round(float(dur), 2)
     d["tool_calls"].append(entry)
     d["tool_calls"] = d["tool_calls"][-_max("tool_calls"):]
     _save(d)

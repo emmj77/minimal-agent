@@ -30,7 +30,7 @@ if (masterFile.exists()) {
 }
 def doorHost = webBlock.reach ?: webBlock.host ?: "127.0.0.1"
 def doorPort = webBlock.port ?: 8771
-def doorToken = webBlock.token ?: ""
+def doorToken = System.getenv("MA_WEB_TOKEN") ?: ""
 
 android {
   namespace 'fr.ma.agent'

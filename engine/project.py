@@ -126,6 +126,10 @@ def shell_sandbox(is_worker, agent_name=None):
     read = [os.path.expanduser(d) if d.startswith("~") else d
             for d in (r.get("read_zones") or [])]
     read.append(root)                       # worker may read the harness (task files, agent.db, skills)
+    # global always-readable roots (e.g. /mnt/workspace) so a project living on a mounted
+    # disk stays reachable under landrun; still read-only, writes go through write_zones
+    read += [os.path.expanduser(d) if d.startswith("~") else d
+             for d in (config.get("sandbox", "extra_read", []) or [])]
     rw = write_zones()
     # the worker must be able to trash its own task file -> allow writing its state dir
     if agent_name:

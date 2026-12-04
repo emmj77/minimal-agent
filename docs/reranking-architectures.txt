@@ -1,0 +1,85 @@
+Voici **10 architectures complètes** basées sur **embedding + reranking** ou **reranking en chaîne** (cross-encoder / bi-encoder / cascade de scores) conçues pour court-circuiter l'appel au LLM cloud sur les requêtes simples, s'intégrer dans un harness Python/YAML sur CPU, et déclencher directement un tool ou une réponse déterministe via `reply`.
+
+---
+
+### 1. Router de Tools / Skills par Double Seuil (Embedding + Reranker)
+
+* **Principe :** L'embedding filtre les 15–30 tools/skills YAML vers un top-5 ; un cross-encoder CPU score chaque paire `(requête, description_tool + exemples_déclenchement)`.
+* **Règle de bypass :** Si `score_reranker >= 0.85` ET `marge_vs_2e >= 0.18`, le harness exécute le tool directement (ou entre dans le `SKILL TUNNEL`) sans appeler le LLM cloud.
+* **Sortie directe :** Résultat brut ou formaté par un template Python -> `reply`.
+
+### 2. Cascade de Rerankers (Reranker Rapide MiniLM -> Reranker Précis BGE-Reranker)
+
+* **Principe :** Deux cross-encoders CPU en chaîne sur un catalogue d'actions ou de réponses canoniques. Le premier (léger, ~20–30 ms) élimine tout ce qui est sous `0.30` ; le second (plus précis, ~80–150 ms) réévalue les 3–4 survivants.
+* **Règle de bypass :** Si le top-1 du second reranker dépasse `0.88`, résolution immédiate sans LLM cloud.
+* **Sortie directe :** Exécution de l'action associée ou envoi de la fiche/réponse validée.
+
+### 3. Mémoire Sémantique des Requêtes Récurrentes (Cache Sémantique Reranké)
+
+* **Principe :** Chaque requête résolue (ou validée) est stockée avec sa réponse/action finale. À l'arrivée d'une nouvelle requête, l'embedding récupère les 5 requêtes passées les plus proches, puis le reranker vérifie l'**équivalence d'intention** (pas juste la similarité lexicale).
+* **Règle de bypass :** Si `score_reranker >= 0.90` et que les paramètres variables (dates, IDs, noms) sont absents ou extraits par regex/règle, renvoi immédiat de la réponse cachée.
+* **Sortie directe :** Réponse mise en cache -> `reply`.
+
+### 4. Extraction de Paramètres par Reranking sur Fenêtres / Candidats
+
+* **Principe :** Pour des commandes simples avec arguments connus (un nom de fichier, un projet, un alias, un statut), on génère les candidats possibles (liste locale, chemins, entités connues), on les passe au reranker avec la requête, et on prend le meilleur match.
+* **Règle de bypass :** Si `score_reranker >= 0.82` sur l'entité cible et que le verbe/intention matche un pattern YAML connu, appel direct du tool avec l'argument injecté.
+* **Sortie directe :** Exécution du tool local -> `reply`.
+
+### 5. Détection de Hors-Scope / Refus Déterministe par Reranking en Chaîne
+
+* **Principe :** Un premier reranker évalue la proximité avec les capacités réelles du harness ; un second reranker compare la requête à une base de **refus/limites connues** (ce que le harness ne fait pas ou qui exige une validation explicite).
+* **Règle de bypass :** Si `score_limite >= 0.86` et `score_capacite < 0.45`, le harness génère un refus clair ou une demande de précision locale sans jamais payer un aller-retour cloud.
+* **Sortie directe :** Message de cadrage/refus -> `reply`.
+
+### 6. Résolution de FAQ / Documentation Locale sans Génération LLM
+
+* **Principe :** Sur une base de notes/docs/runbooks découpée en blocs courts (100–250 tokens), l'embedding sélectionne le top-8 et le reranker classe la pertinence exacte de chaque bloc.
+* **Règle de bypass :** Si le meilleur bloc atteint `score_reranker >= 0.87`, le harness retourne directement l'extrait (ou un assemblage de 2 blocs max `>= 0.78`) avec sa source, sans reformulation LLM.
+* **Sortie directe :** Extrait exact + référence -> `reply`.
+
+### 7. Chaîne "Intention -> Sous-Action -> Cible" (Reranking Hiérarchique à 3 Étages)
+
+* **Principe :** Au lieu d'un seul classement plat, trois rerankers (ou trois passes du même reranker) s'enchaînent :
+1. Classe la **famille** (ex. : `lecture`, `statut`, `organisation`, `lancement`).
+2. Dans cette famille, classe la **sous-action** YAML.
+3. Sur cette sous-action, classe la **cible** (ex. : vault, service, dossier).
+
+
+* **Règle de bypass :** Si le produit des scores ou le minimum des 3 étapes dépasse le seuil configuré (ex. : chaque étape `>= 0.80`), exécution directe sans LLM.
+* **Sortie directe :** Appel tool ciblé -> `reply`.
+
+### 8. Vérification de Cohérence Avant Exécution (Guardrail Reranker)
+
+* **Principe :** Lorsqu'un parseur léger (regex, grammaire ou petit modèle local) propose un appel de tool à partir d'une phrase ambiguë, un reranker compare `(requête_utilisateur, description_réelle_du_tool + effets_de_bord)` pour vérifier qu'il n'y a pas de contresens.
+* **Règle de bypass :** Si `score_reranker >= 0.84`, le tool est exécuté immédiatement sans passer par un LLM cloud pour « valider » l'intention. Si le score est entre `0.55` et `0.83`, escalade vers le LLM cloud.
+* **Sortie directe :** Exécution validée ou escalade contrôlée.
+
+### 9. Désambiguïsation de Commandes Courtes / Abrégées (Contexte + Reranker)
+
+* **Principe :** Les requêtes très courtes (`"statut"`, `"suite"`, `"vérifie"`, `"résumé"`, `"relance"`) sont ambiguës isolément, mais claires avec le dernier `SKILL TUNNEL` ou dernier tool exécuté. On construit `query_enrichie = dernier_etat + " | " + requete` et on reranke les transitions d'état valides.
+* **Règle de bypass :** Si une transition d'état obtient `score_reranker >= 0.85`, le harness avance d'un cran dans la machine à états localement.
+* **Sortie directe :** Prochaine étape du workflow YAML -> `reply`.
+
+### 10. Agrégation Multi-Sources par Score de Reranking (Réponse Factuelle Composée)
+
+* **Principe :** Pour des demandes de synthèse simple sur des données locales structurées/indexées (ex. : état d'un projet, dernières notes, tâches en cours), l'embedding récupère les items pertinents de 2–3 sources, le reranker garde uniquement les items `>= 0.75` et les ordonne par pertinence.
+* **Règle de bypass :** Si au moins un item dépasse `0.82` et qu'aucun conflit/contradiction n'est détecté entre les top items, le harness formate une liste structurée en Python pur sans appeler le LLM cloud.
+* **Sortie directe :** Synthèse factuelle déterministe -> `reply`.
+
+---
+
+### Vue d'Ensemble pour l'Intégration dans le Harness
+
+| Pattern | Entrée principale | Condition de bypass LLM cloud | Gain principal |
+| --- | --- | --- | --- |
+| **1. Router Tools/YAML** | Requête + fiches tools | Score haut + forte marge sur le 2e | Zéro appel LLM sur commandes directes |
+| **2. Cascade Rerankers** | Requête + candidats | Top-1 validé par le 2e modèle | Latence CPU maîtrisée |
+| **3. Cache Sémantique** | Requête + historique validé | Équivalence forte (`>= 0.90`) | Réponse quasi instantanée |
+| **4. Cible / Argument** | Requête + liste entités | Match clair sur l'entité + action | Évite l'extraction par LLM |
+| **5. Refus / Limites** | Requête + base limites | Forte proximité limite, faible capacité | Économise les requêtes hors périmètre |
+| **6. Docs / Notes brutes** | Requête + chunks courts | Bloc très pertinent (`>= 0.87`) | Réponse ancrée sans hallucination |
+| **7. Chaîne 3 étages** | Famille -> Action -> Cible | Tous les étages au-dessus du seuil | Précision sur grands catalogues |
+| **8. Guardrail pré-tool** | Requête + proposition tool | Cohérence sémantique confirmée | Sécurise les chemins rapides |
+| **9. État / Tunnel court** | État courant + requête courte | Transition d'état bien classée | Fluidifie les commandes télégraphiques |
+| **10. Synthèse locale** | Requête + items multi-sources | Items fortement scorés sans conflit | Évite la génération pour du listage |

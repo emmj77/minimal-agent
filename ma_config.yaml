@@ -277,6 +277,8 @@ system1:
   rerank_terminal: true                  # triage multi-line terminal output before it reaches the model
   rerank_min_lines: 15                   # only triage outputs longer than this
   rerank_top_k: 10                       # keep this many most-relevant lines (+ all error lines)
+  reflex: true                           # answer simple status questions (heure/date/RAM/disque/serveurs/projet) locally, no LLM
+  reflex_floor: 2.0                      # min top1-margin for a reflex answer; below -> LLM decides (fail-open)
 
 # Safety is delegated to the harness, not the model.
 sandbox:

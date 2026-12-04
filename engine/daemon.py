@@ -137,11 +137,25 @@ def run():
                 ui.add_message("moi", m, kind="from_user")   # persist the human side
                 if voice is not None:
                     voice.enabled = True        # speak ONLY replies to the human
-                try:
-                    _run_turn(m)
-                finally:
+                # reflex: a clean status question (heure/date/ram/disque/serveurs/projet)
+                # is answered locally, never hitting the cloud LLM. Empty -> normal turn.
+                answered = ""
+                if config.get("system1", "reflex", True):
+                    try:
+                        answered = rerank.reflex(m)
+                    except Exception as _re:
+                        print("[reflex] error:", _re)
+                if answered:
+                    ui.add_message("orchestrator", answered, kind="to_user", for_user=True)
                     if voice is not None:
-                        voice.enabled = False   # queued sentences still play; autonomous turns stay silent
+                        voice.say(answered)
+                        voice.enabled = False
+                else:
+                    try:
+                        _run_turn(m)
+                    finally:
+                        if voice is not None:
+                            voice.enabled = False   # queued sentences still play; autonomous turns stay silent
             last_active = time.time()
             continue
 

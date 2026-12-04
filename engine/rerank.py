@@ -224,3 +224,125 @@ def filter_output(command, output):
     note = "\n[... %d/%d lignes gardées (rerank top-%d + erreurs)]" % (
         len(kept_lines), len(lines), top_k)
     return "\n".join(kept_lines) + note, len(kept_lines), len(lines)
+
+
+# ── reflex bypass: answer a few known status questions locally, without the LLM ─
+# Measured on bge-reranker-v2-m3 (raw logits): score is language-sensitive, so we
+# gate on the top1-margin over the second prototype, never on an absolute score.
+# The margin only means something when the reranker looks at THIS small prototype
+# set, so the flow is: guard -> rerank the prototypes -> margin check -> build answer.
+# Everything that is not a clean status question falls through to the LLM (fail-open).
+
+# Prototypes: (action, text seen by the reranker). Order defines index mapping.
+REFLEX = [
+    ("heure", "l'heure qu'il est maintenant, le temps present, quelle heure"),
+    ("date", "la date d'aujourd'hui, quel jour on est, la date du calendrier, aujourd'hui nous sommes"),
+    ("ram", "la memoire vive RAM utilisee et libre, combien de RAM"),
+    ("disque", "l'espace disque dur, la place libre et utilisee sur le disque"),
+    ("serveurs", "l'etat des serveurs locaux, les services qui tournent, up ou down"),
+    ("projet", "le nom du projet actif en cours, sur quel projet je travaille"),
+]
+# A real status question contains one of these words ...
+_QWORDS = ("combien", "quelle", "quel", "quels", "quelles", "est-ce", "est ce", "il reste",
+           "y a", "tourne", "tournent", "etat", "état", "statut", "c est quoi", "c'est quoi",
+           "libre", "libres", "dispo", "disponible")
+# ... and NO action/imperative verb (a command must never be answered as a question).
+_AVERBS = ("mets", "met ", "maj", "mise a jour", "mettre", "change", "calcule", "supprime",
+           "relance", "lance", "demarre", "arrete", "stop", "start", "ouvre", "écris", "ecris",
+           "envoie", "fais", "ajoute", "modifie", "active", "desactive", "redemarre", "kill",
+           "avance", "continue", "affiche", "donne ", "montre", "liste", "cherche", "génère",
+           "genere", "crée", "cree", "construis", "installe", "configure", "paramètre",
+           "parametre", "efface", "nettoie", "vide", "exporte", "importe", "copie", "deplace",
+           "renomme", "note", "resume", "résume", "explique", "raconte", "traduis")
+
+
+def _looks_status_question(query):
+    q = " " + (query or "").lower() + " "
+    if not any(w in q for w in _QWORDS):
+        return False
+    if any((" " + v) in q for v in _AVERBS):
+        return False
+    return True
+
+
+def _reflex_answer(action):
+    """Build the current answer for a reflex action, fresh, locally. '' on failure."""
+    import time as _t
+    try:
+        if action == "heure":
+            return "Il est %s." % _t.strftime("%H:%M")
+        if action == "date":
+            jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+            mois = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout",
+                    "septembre", "octobre", "novembre", "decembre"]
+            n = _t.localtime()
+            return "Nous sommes le %s %d %s." % (jours[n.tm_wday], n.tm_mday, mois[n.tm_mon - 1])
+        if action == "ram":
+            from . import stats
+            info = stats.system_info()
+            tot, avail = info.get("ram_total_mb"), info.get("ram_avail_mb")
+            if tot and avail is not None:
+                return "RAM : %.1f Go libres sur %.1f Go." % (avail / 1024.0, tot / 1024.0)
+            return ""
+        if action == "disque":
+            from . import stats
+            info = stats.system_info()
+            free = info.get("disk_free_gb")
+            if free is not None:
+                return "Il reste %.1f Go libres sur le disque." % free
+            return ""
+        if action == "serveurs":
+            from . import stats, config as _cfg
+            lst = _cfg.get("servers", "liste", []) or []
+            up, down = [], []
+            for s in lst:
+                nm = s.get("name", "?")
+                ok = False
+                if s.get("port"):
+                    ok = stats.port_up(s.get("port"))
+                elif s.get("proc"):
+                    ok = stats.proc_up(s.get("proc"))
+                elif s.get("unit"):
+                    ok = stats.unit_up(s.get("unit"))
+                elif s.get("bin"):
+                    ok = stats.bin_up(s.get("bin"))
+                (up if ok else down).append(nm)
+            if not lst:
+                return "Aucun serveur configure."
+            parts = []
+            if up:
+                parts.append("en marche : " + ", ".join(up))
+            if down:
+                parts.append("a l'arret : " + ", ".join(down))
+            return "Serveurs — " + " ; ".join(parts) + "."
+        if action == "projet":
+            from . import project as _proj
+            p = _proj.active()
+            if p and p.get("name"):
+                return "Projet actif : %s." % p["name"]
+            return "Aucun projet actif."
+    except Exception:
+        return ""
+    return ""
+
+
+def reflex(query, floor=None):
+    """Try to answer `query` locally as a known status question, without the LLM.
+
+    Returns the answer string if the query is a clean status question that the
+    reranker maps to one prototype with a clear margin; otherwise '' (caller then
+    goes to the LLM). Guards: question-form only (never an action command), and the
+    measured margin threshold. This is the only true "no-LLM" path in this harness,
+    because tool.db entries are descriptive (the LLM, not the reranker, executes)."""
+    if not _looks_status_question(query):
+        return ""
+    if floor is None:
+        floor = float(config.get("system1", "reflex_floor", 3.0))
+    labels = [a for a, _ in REFLEX]
+    ranked = rerank(query, [t for _, t in REFLEX])
+    if len(ranked) < 2:
+        return ""
+    (i1, s1), (i2, s2) = ranked[0], ranked[1]
+    if (s1 - s2) < floor:
+        return ""                         # ambiguous -> let the LLM decide
+    return _reflex_answer(labels[i1])

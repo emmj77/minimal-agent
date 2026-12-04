@@ -35,6 +35,28 @@ MAX_BODY = 1 << 20   # 1 MiB : plafond du corps POST (aucune requête légitime 
 _REPLY_TIMEOUT = float(config.get("web", "reply_timeout_s", 170))
 
 
+def _mute_flag_path():
+    return config.abspath(config.get("voice", "mute_flag", "state/voice_muted"),
+                          "state/voice_muted")
+
+
+def _is_muted():
+    return os.path.exists(_mute_flag_path())
+
+
+def _set_muted(flag):
+    """Create/remove the mute flag file the voice pipeline checks. Returns the state."""
+    p = _mute_flag_path()
+    try:
+        if flag and not os.path.exists(p):
+            open(p, "w").close()
+        elif not flag and os.path.exists(p):
+            os.remove(p)
+    except Exception:
+        pass
+    return _is_muted()
+
+
 def _version():
     try:
         head = os.path.join(config.root(), ".git", "HEAD")
@@ -170,11 +192,17 @@ def _state():
     active_model = orch.get("model", "")
     engines = [{"alias": m, "model": m, "active": m == active_model} for m in models]
 
+    try:
+        from . import todo as _todo
+        _tasks = {a["worker"]: a["title"] for a in _todo.active()}
+    except Exception:
+        _tasks = {}
     agents = []
     for w in (d.get("workers") or []):
-        agents.append({"name": w, "role": "worker", "active": True, "pid": None})
+        agents.append({"name": w, "role": "worker", "active": True, "pid": None,
+                       "task": _tasks.get(w, "")})
     agents.insert(0, {"name": "orchestrator", "role": "orchestrator", "active": thinking_on,
-                      "pid": None})
+                      "pid": None, "task": ""})
 
     return {
         "at": d.get("ts", time.time()),
@@ -198,6 +226,7 @@ def _state():
         "thread": _thread(msgs, d.get("tool_calls")),
         "spoken": {},
         "speaking": bool(d.get("speaking")),
+        "muted": _is_muted(),
         "terminal": {"feed": [_feed_row(t) for t in (d.get("tool_calls") or [])[-40:]]},
     }
 
@@ -351,6 +380,15 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if u.path == "/ping":
                 return self._send(200, {"ok": True, "at": time.time()})
+            if u.path == "/mute":
+                on = (q.get("on") or [None])[0]
+                if on in ("1", "true", "on"):
+                    muted = _set_muted(True)
+                elif on in ("0", "false", "off"):
+                    muted = _set_muted(False)
+                else:
+                    muted = _set_muted(not _is_muted())
+                return self._send(200, {"ok": True, "muted": muted})
             if u.path == "/apk":
                 # l'APK construit le plus récent — la MAJ in-app le télécharge puis l'installe
                 apk = os.path.join(config.root(), "android", "app", "build",

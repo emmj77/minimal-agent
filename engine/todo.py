@@ -85,6 +85,18 @@ def workers_with_tasks():
             and any(_NAME.match(f) for f in os.listdir(os.path.join(root, w)))]
 
 
+def active():
+    """[{worker, title, status}] for each worker's current (first) task — for the panel."""
+    out = []
+    for w in workers_with_tasks():
+        ts = tasks(w)
+        if ts:
+            d = ts[0]
+            out.append({"worker": w, "title": str(d.get("title", "")),
+                        "status": str(d.get("status", "todo"))})
+    return out
+
+
 def sweep_done():
     """Move finished task files (done_worker_NN.yaml) to the trash. The worker cannot run
     gio trash itself under the landrun sandbox (bind-mounts look like separate filesystems),

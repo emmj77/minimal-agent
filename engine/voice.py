@@ -27,6 +27,13 @@ from .phonon_tts import PhononTTS
 SR = 24000
 
 
+def _muted():
+    """True when the mute flag file exists (panel/app toggle writes/removes it)."""
+    import os
+    p = config.abspath(config.get("voice", "mute_flag", "state/voice_muted"), "state/voice_muted")
+    return os.path.exists(p)
+
+
 class VoicePipeline:
     def __init__(self, tts: PhononTTS | None = None, player: str | None = None):
         self.tts = tts or PhononTTS()
@@ -69,6 +76,8 @@ class VoicePipeline:
             self._enqueue(s)
 
     def _enqueue(self, sentence: str):
+        if _muted():
+            return
         clean = speech_text.speakable(sentence, getattr(self.tts, "pronounce", None))
         if not clean:
             return
@@ -93,6 +102,8 @@ class VoicePipeline:
             self._play(pcm, gen)
 
     def _play(self, pcm: np.ndarray, gen: int):
+        if _muted():
+            return
         raw = (np.clip(pcm, -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
         for argv in ([self.player, "--raw", "--format=s16le", "--rate=%d" % SR, "--channels=1"],
                      ["aplay", "-q", "-f", "S16_LE", "-r", str(SR), "-c", "1", "-"]):

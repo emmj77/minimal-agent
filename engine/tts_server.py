@@ -10,6 +10,7 @@ import contextlib
 import json
 import os
 import time
+import uuid
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -54,6 +55,21 @@ def _audio_dir():
     return p
 
 
+def _trim(folder, keep):
+    """Keep only the newest `keep` wav files in the audio folder (bounded disk)."""
+    if keep <= 0:
+        return
+    try:
+        wavs = sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".wav"))
+    except OSError:
+        return
+    for old in wavs[:-keep]:
+        try:
+            os.remove(old)
+        except OSError:
+            pass
+
+
 def _say(text):
     text = str(text or "").strip()
     if not text:
@@ -61,14 +77,16 @@ def _say(text):
     pcm, sr = _tts().synth_wav(text)
     if pcm.size == 0:
         raise RuntimeError("empty synthesis")
-    name = "tts-%d.wav" % int(time.time() * 1000)
-    path = os.path.join(_audio_dir(), name)
+    folder = _audio_dir()
+    name = "tts-%d-%s.wav" % (int(time.time() * 1000), uuid.uuid4().hex[:6])
+    path = os.path.join(folder, name)
     raw = (np.clip(pcm, -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(int(sr))
         w.writeframes(raw)
+    _trim(folder, int(config.get("voice", "keep", 50) or 50))
     return "speech : %s" % path
 
 

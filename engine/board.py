@@ -112,12 +112,23 @@ def _ollama_fetch():
 
 
 def _fmt_reset(iso):
-    """2026-12-04T06:00:00Z -> '04 06:00Z' (jour + heure UTC)."""
+    """ISO reset time -> 'dans 1h12 (04/12 06:00Z)', so time-left is obvious."""
+    import datetime
     try:
-        d, t = iso.split("T")
-        return "%s %sZ" % (d[8:10], t[:5])
+        t = datetime.datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
     except Exception:
-        return iso
+        return str(iso)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    s = int((t - now).total_seconds())
+    if s <= 0:
+        rel = "imminent"
+    elif s < 3600:
+        rel = "dans %dmin" % max(1, s // 60)
+    elif s < 86400:
+        rel = "dans %dh%02d" % (s // 3600, (s % 3600) // 60)
+    else:
+        rel = "dans %dj%02dh" % (s // 86400, (s % 86400) // 3600)
+    return "%s (%sZ)" % (rel, t.strftime("%d/%m %H:%M"))
 
 
 def ollama_section():

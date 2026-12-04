@@ -105,8 +105,10 @@ def run():
         _cfg = config.get("project", "default", None)
         if _cfg:
             _proj0.load(_cfg)
-    # light startup: announce, do NOT explore (keep the first tour cheap)
-    _run_turn("Tu es en veille. Réponds juste 'prêt' en une ligne.", effort="none")
+    # light startup: announce locally (NO model call — a cloud turn just to say "prêt"
+    # burned tokens and showed a confusing "prêt" bubble; a plain local line is enough)
+    ui.add_message("orchestrator", "Maya est prête.", kind="to_user")
+    ui.set_thinking(False)          # clear any stale 'busy' left by a previous killed run
     last_active = time.time()
 
     while True:
@@ -164,8 +166,10 @@ def run():
             last_active = time.time()
             continue
 
-        # 2. anti-block: an unfinished todo -> wake to finish it (bounded, then back off)
-        if _todo_unfinished():
+        # 2. anti-block: an unfinished todo -> wake to finish it (bounded, then back off).
+        # Gated by daemon.auto_todo so a task that cannot run (e.g. path outside the sandbox)
+        # does not spin and burn tokens in the background. Flip it off in state/overrides.json.
+        if config.get("daemon", "auto_todo", True) and _todo_unfinished():
             try:
                 _run_turn("Une tâche reste ouverte: termine-la.", effort="low")
             except Exception as _e:

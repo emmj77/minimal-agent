@@ -21,8 +21,18 @@ from gi.repository import Gtk, GLib  # noqa: E402
 
 from . import config  # noqa: E402
 from . import project  # noqa: E402
+from . import todo  # noqa: E402
 
 POLL_MS = 1500
+
+
+def _mute_flag_path():
+    return config.abspath(config.get("voice", "mute_flag", "state/voice_muted"),
+                          "state/voice_muted")
+
+
+def _is_muted():
+    return os.path.exists(_mute_flag_path())
 
 
 def _ui_path():
@@ -212,14 +222,18 @@ class Panel(Gtk.Window):
         outer.set_border_width(10)
         self.add(outer)
 
-        # ── fixed header: title + tokens ──
+        # ── fixed header: title + mute + tokens ──
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         title = Gtk.Label(xalign=0)
-        title.set_markup("<b>Minimal Agent</b>")
+        title.set_markup("<b>Maya</b>")
         header.pack_start(title, False, False, 0)
+        self.mute_btn = Gtk.Button()
+        self.mute_btn.connect("clicked", self._on_mute_clicked)
+        header.pack_end(self.mute_btn, False, False, 0)
         self.tok_label = Gtk.Label(xalign=1)
         header.pack_end(self.tok_label, False, False, 0)
         outer.pack_start(header, False, False, 0)
+        self._refresh_mute_label()
 
         self.orch_label = Gtk.Label(xalign=0)
         outer.pack_start(self.orch_label, False, False, 0)
@@ -227,6 +241,11 @@ class Panel(Gtk.Window):
         # project loaded line, directly under the orchestrator model
         self.project_label = Gtk.Label(xalign=0)
         outer.pack_start(self.project_label, False, False, 0)
+
+        # active workers + their current task title, right under the project line
+        self.workers_label = Gtk.Label(xalign=0)
+        self.workers_label.set_line_wrap(True)
+        outer.pack_start(self.workers_label, False, False, 0)
 
         # ── fixed server strip (always visible, no tab) — two lines:
         #    line 1: the base servers, line 2: the LA voice residents (asr/tts/kws/indra) ──
@@ -539,17 +558,36 @@ class Panel(Gtk.Window):
         return "%d:%s:%d:%s:%s:%d" % (len(ms), lm, len(tc), lt,
                                       bool(d.get("reasoning")), len(st))
 
+    def _on_mute_clicked(self, _btn):
+        import os as _os
+        p = _mute_flag_path()
+        try:
+            if _os.path.exists(p):
+                _os.remove(p)
+            else:
+                open(p, "w").close()
+        except Exception:
+            pass
+        self._refresh_mute_label()
+
+    def _refresh_mute_label(self):
+        muted = _is_muted()
+        self.mute_btn.set_label("🔇 coupé" if muted else "🔊 voix")
+        self.mute_btn.set_tooltip_text("Couper / rétablir la voix (TTS)")
+
     def _refresh(self):
         d = _read_ui()
         if not d:
             return
-        tot = (d.get("tokens") or {}).get("total", 0)
-        self.tok_label.set_markup("<span color='#5aa0ff'>%s tok</span>"
-                                  % format(tot, ",").replace(",", " "))
+        tok = (d.get("tokens") or {})
+        self.tok_label.set_markup(
+            "<span color='#5aa0ff'>%s in · %s out</span>"
+            % (format(int(tok.get("prompt", 0)), ",").replace(",", " "),
+               format(int(tok.get("completion", 0)), ",").replace(",", " ")))
 
         o = d.get("orchestrator") or {}
         prov = " (%s)" % o["provider"] if o.get("provider") else ""
-        self.orch_label.set_markup("<span color='#9aa4b2'>orchestrateur: %s%s</span>"
+        self.orch_label.set_markup("<span color='#9aa4b2'>Maya · %s%s</span>"
                                    % (o.get("model", "—"), prov))
 
         # project loaded line (the active project carries the rules applied to workers)
@@ -560,6 +598,20 @@ class Panel(Gtk.Window):
                                           % _esc(p.get("name") or p.get("slug")))
         else:
             self.project_label.set_markup("<span color='#8b949e'>no loaded project</span>")
+
+        # active workers + their current task title (a live eye on what each worker does)
+        try:
+            wk = todo.active()
+        except Exception:
+            wk = []
+        if wk:
+            chunks = ["👷 <b>%s</b> · %s" % (_esc(w["worker"]), _esc(w["title"] or "(sans titre)"))
+                      for w in wk]
+            self.workers_label.set_markup("<span color='#7fd1a0' size='small'>%s</span>"
+                                          % " | ".join(chunks))
+        else:
+            self.workers_label.set_markup("<span color='#8b949e' size='small'>workers: aucune tâche active</span>")
+        self._refresh_mute_label()
 
         srv_sig = json.dumps(d.get("servers") or [])
         if srv_sig != self._srv_sig:
@@ -717,7 +769,7 @@ class Panel(Gtk.Window):
         bubble.get_style_context().add_class("bubble-orch")
         bubble.set_size_request(120, -1)
         head = Gtk.Label(xalign=0)
-        head.set_markup("<span size='small' weight='bold'>orchestrateur</span>")
+        head.set_markup("<span size='small' weight='bold'>Maya</span>")
         bubble.pack_start(head, False, False, 0)
         body = Gtk.Label(xalign=0)
         body.set_line_wrap(True)
@@ -739,8 +791,11 @@ class Panel(Gtk.Window):
         except Exception:
             hh = ""
         emoji = data.get("emoji") or "💻"
-        tool = data.get("tool") or data.get("agent") or "outil"
-        meta = " ".join(x for x in [hh, emoji + " " + tool] if x)
+        tool = data.get("tool") or "outil"
+        agent = str(data.get("agent") or "")
+        who = "Maya" if agent == "orchestrator" else agent
+        head = " ".join(x for x in [emoji + " " + tool, who] if x)
+        meta = " ".join(x for x in [hh, head] if x)
         lbl = Gtk.Label(xalign=0)
         lbl.set_line_wrap(True)
         lbl.set_selectable(True)
@@ -765,7 +820,7 @@ class Panel(Gtk.Window):
         elif kind == "worker_report" or agent.startswith("worker"):
             cls, align, author = "bubble-worker", Gtk.Align.START, agent
         elif kind == "to_user" or agent == "orchestrator":
-            cls, align, author = "bubble-orch", Gtk.Align.START, "orchestrateur"
+            cls, align, author = "bubble-orch", Gtk.Align.START, "Maya"
         else:
             cls, align, author = "bubble-sys", Gtk.Align.START, agent
 

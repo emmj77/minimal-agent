@@ -21,10 +21,10 @@
   const MAX = 120;
 
   const S = {
-    online: null, address: '', fallback: false, jarvis: false, service: false,
+    online: null, address: '', fallback: false, jarvis: false, service: false, muted: false,
     overlay: false, mic: false, notif: false, expired: false,
     recording: false, busy: false, lastMode: 'text', startedAt: 0, timer: null,
-    lastFailed: false, pingAsked: false, mainName: 'Ma Agent', toolmap: {}, playing: null
+    lastFailed: false, pingAsked: false, mainName: 'Maya', toolmap: {}, playing: null
   };
 
   let msgs = [];
@@ -37,7 +37,7 @@
 
   const el = {
     thread: $('#thread'), empty: $('#empty'),
-    statusLine: $('#statusLine'), jarvisBtn: $('#jarvisBtn'), residentsBtn: $('#residentsBtn'), activityBtn: $('#activityBtn'),
+    statusLine: $('#statusLine'), jarvisBtn: $('#jarvisBtn'), residentsBtn: $('#residentsBtn'), activityBtn: $('#activityBtn'), muteBtn: $('#muteBtn'),
     orb: $('#orb'), orbHint: $('#orbHint'), stopBtn: $('#stopBtn'),
     input: $('#input'), composer: $('#composer'), sendBtn: $('#sendBtn'),
     micBtn: $('#micBtn'), attachBtn: $('#attachBtn'),
@@ -688,6 +688,12 @@
     el.bannerModel.textContent = model;
     el.bannerProvider.textContent = prov ? '· ' + prov : '';
     if (st && st.names && st.names.main) S.mainName = prettyAgent(st.names.main);
+    if (st && typeof st.muted === 'boolean') S.muted = st.muted;
+    if (el.muteBtn) {
+      el.muteBtn.textContent = S.muted ? '🔇' : '🔊';
+      el.muteBtn.setAttribute('aria-pressed', S.muted ? 'true' : 'false');
+      el.muteBtn.title = S.muted ? 'Voix coupée — rétablir' : 'Couper la voix';
+    }
   }
 
   function el0(tag, cls, text) {
@@ -1430,6 +1436,20 @@
       paint();
       toast(S.jarvis ? 'Mode voix : la voix enchaîne' : 'Mode voix arrêté');
       if (S.jarvis) setTimeout(() => { if (!S.busy && !S.recording) call('startVoice'); }, 380);
+    });
+    if (el.muteBtn) el.muteBtn.addEventListener('click', () => {
+      const base = (S.address || '').replace(/\/+$/, '');
+      if (!base) { toast('Adresse du poste absente'); return; }
+      fetch(base + '/mute')
+        .then(r => r.json())
+        .then(j => {
+          S.muted = !!j.muted;
+          el.muteBtn.textContent = S.muted ? '🔇' : '🔊';
+          el.muteBtn.setAttribute('aria-pressed', S.muted ? 'true' : 'false');
+          el.muteBtn.title = S.muted ? 'Voix coupée — rétablir' : 'Couper la voix';
+          toast(S.muted ? 'Voix coupée' : 'Voix rétablie');
+        })
+        .catch(() => toast('Mute indisponible'));
     });
     el.activityBtn.addEventListener('click', () => switchTab('activity'));
 

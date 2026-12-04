@@ -47,6 +47,10 @@ class Agent:
         self.last_terminal = ""          # last terminal output (for the report net)
         self.sent_to_orchestrator = False
         self._last_reasoning = ""        # chain-of-thought of the current turn (for bubbles)
+        self._spin_last = ""             # last (channel|text) action, to detect exact repeats
+        self._spin_repeat = 0            # consecutive identical actions (0 token anti-spin)
+        self._spin_tunnel_step = None    # last tunnel step seen (to detect no-progress)
+        self._spin_step_stuck = 0        # consecutive tool calls without the tunnel advancing
         BUS.register(name)
 
     # ── context management: immutable prefix + volatile state + sliding window ──
@@ -223,9 +227,50 @@ class Agent:
                     "tool_call_id": call.get("id", ""),
                     "content": _tool_result(out),
                 })
+                # anti-spin: if this action repeated or the tunnel is stuck, nudge the model now
+                # (0 token — a deterministic string, not a reranker/LLM call).
+                nudge = self._spin_check(key[0], key[1], out)
+                if nudge:
+                    self.messages.append({"role": "user", "content": nudge})
+                    db.log_event(self.session, self.name, "anti-spin", nudge[:120])
         return {"text": "", "trace": trace, "done": False, "bounded": True}
 
     # ── routing one emitted message ──
+    def _spin_check(self, channel, text, out):
+        """0-token anti-spinning gate. Returns a nudge string when the worker is stuck, else ''.
+        Two deterministic signals (no reranker, no LLM):
+          1. the SAME action (channel|text) repeats 3x in a row -> it is spinning;
+          2. an active tunnel stays on the SAME step across 4 tool calls -> it cannot make the
+             proof the step wants -> tell it to change angle or fail cleanly."""
+        sig = "%s|%s" % (channel, text.strip())
+        if sig == self._spin_last:
+            self._spin_repeat += 1
+        else:
+            self._spin_last = sig
+            self._spin_repeat = 0
+        from . import tunnel as _tun
+        st = _tun.state(self.name)
+        if not st["done"] and st.get("step_no"):
+            if st["step_no"] == self._spin_tunnel_step:
+                self._spin_step_stuck += 1
+            else:
+                self._spin_tunnel_step = st["step_no"]
+                self._spin_step_stuck = 0
+        else:
+            self._spin_tunnel_step = None
+            self._spin_step_stuck = 0
+        if self._spin_repeat >= 2:
+            self._spin_repeat = 0        # nudge once, then let the model try a different action
+            self._spin_last = ""         # (a real change of command must re-arm the counter)
+            return ("[anti-spin] You already ran this exact command; it did not change anything. "
+                    "Do NOT repeat it. Change angle, use a different command, or report the blocker.")
+        if self._spin_step_stuck >= 3:
+            self._spin_step_stuck = 0    # nudge once per 3 stuck calls, not every call
+            return ("[anti-spin] The tunnel step is not advancing: your last outputs did not "
+                    "satisfy the required proof. Re-read the step's proof, produce exactly that, "
+                    "or report `verdict: blocked` with what you tried.")
+        return ""
+
     def _tunnel_gate(self, tool, text_preview=""):
         """Before running an action: if this worker has an active tunnel and `tool` is not part
         of the current step, REFUSE (return an error dict). Returns None when allowed."""

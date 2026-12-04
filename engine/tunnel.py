@@ -31,14 +31,27 @@ def _words(value):
     return [w.strip() for w in str(value or "").replace(",", " ").split() if w.strip()]
 
 
-def define(name, title, description, tags, steps):
-    """Create/overwrite a tunnel. `steps` = {n: {text, tools:[], close:[]}}."""
+def define(name, title, description, tags, steps, escalate=False):
+    """Create/overwrite a tunnel. `steps` = {n: {text, tools:[], close:[]}}.
+    escalate=True: on an 'unclear' semantic judge, ask the LLM to break the tie (costs one call)."""
     ordered = {str(int(n)): {
         "text": str(v.get("text", "")).strip(),
         "tools": _words(v.get("tools")),
         "close": _words(v.get("close")),
     } for n, v in steps.items()}
-    return agentdb.tunnel_put(name, title, description, tags, json.dumps(ordered, ensure_ascii=False))
+    payload: dict = dict(ordered)
+    payload["__escalate"] = bool(escalate)
+    return agentdb.tunnel_put(name, title, description, tags, json.dumps(payload, ensure_ascii=False))
+
+
+def escalate_of(name):
+    row = agentdb.tunnel_get(name)
+    if not row:
+        return False
+    try:
+        return bool(json.loads(row["steps_json"] or "{}").get("__escalate"))
+    except Exception:
+        return False
 
 
 def get(name):
@@ -107,21 +120,45 @@ _JUDGE_UNSAT = ("the step is NOT satisfied: the tool failed, or its result does 
                 "step is done, or it is empty, ambiguous or unrelated")
 
 
-def _judge(step_text, result):
-    """'satisfied' | 'unsatisfied' | 'unclear' for `result` against `step_text`."""
+def _judge(step_text, result, tunnel_name=None):
+    """'satisfied' | 'unsatisfied' | 'unclear' for `result` against `step_text`.
+    On 'unclear', if the tunnel opted into escalation, one short LLM call breaks the tie."""
     from . import rerank
     query = "%s\n%s" % (step_text or "", (result or "")[:800])
     try:
         ranked = rerank.rerank(query, [_JUDGE_SAT, _JUDGE_UNSAT])
     except Exception:
-        return "unclear"
-    if len(ranked) < 2:
-        return "unclear"
-    (i1, s1), (_i2, s2) = ranked[0], ranked[1]
-    floor = 1.0                     # measured margins for clear cases are ~1.4-3.2
-    if (s1 - s2) < floor:
-        return "unclear"            # too close -> do not advance on a coin flip
-    return "satisfied" if i1 == 0 else "unsatisfied"
+        ranked = []
+    verdict = "unclear"
+    if len(ranked) >= 2:
+        (i1, s1), (_i2, s2) = ranked[0], ranked[1]
+        floor = 1.0                 # measured margins for clear cases are ~1.4-3.2
+        if (s1 - s2) >= floor:
+            verdict = "satisfied" if i1 == 0 else "unsatisfied"
+    if verdict == "unclear" and tunnel_name and escalate_of(tunnel_name):
+        return _judge_llm(step_text, result)
+    return verdict
+
+
+def _judge_llm(step_text, result):
+    """Last-resort tie-break: one tiny 'yes/no' call to the worker model. 'unclear' on any failure."""
+    try:
+        from . import model
+        q = [{"role": "system",
+              "content": "Answer with ONE word: YES or NO. Does this tool result prove the step "
+                         "is done? No explanation."},
+             {"role": "user",
+              "content": "STEP: %s\nRESULT:\n%s" % (step_text or "", (result or "")[:800])}]
+        out = model.chat(q, role="worker", effort="none")
+        txt = str(out.get("content") or out.get("text") or out) if isinstance(out, dict) else str(out)
+        t = txt.strip().upper()
+        if t.startswith("YES"):
+            return "satisfied"
+        if t.startswith("NO"):
+            return "unsatisfied"
+    except Exception:
+        pass
+    return "unclear"
 
 
 def close(worker, tool, shape):
@@ -146,7 +183,7 @@ def close(worker, tool, shape):
             return {"ok": False, "refused": "proof_missing:%s:%s" % (step_no, missed[0])}
     else:
         # no literal proof defined -> semantic judge: does this result PROVE the step is done?
-        verdict = _judge(st.get("text", ""), result)
+        verdict = _judge(st.get("text", ""), result, st.get("tunnel"))
         if verdict != "satisfied":
             return {"ok": False, "refused": "proof_unjudged:%s:%s" % (step_no, verdict)}
     after = [n for n in steps if n > step_no]

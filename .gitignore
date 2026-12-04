@@ -27,3 +27,7 @@ android/.kotlin/
 android/local.properties
 android/*.apk
 android/app/*.apk
+
+# Signing key (JAMAIS dans git : secret)
+android/keystore.properties
+android/keystore/

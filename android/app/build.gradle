@@ -36,6 +36,24 @@ android {
   namespace 'fr.ma.agent'
   compileSdk 34
 
+  // clé de signature lue depuis keystore.properties (gitignoré, chmod 600) si present.
+  def keystorePropsFile = rootProject.file("keystore.properties")
+  def keystoreProps = new Properties()
+  if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+  }
+
+  signingConfigs {
+    release {
+      if (keystorePropsFile.exists()) {
+        storeFile file(keystoreProps["storeFile"])
+        storePassword keystoreProps["storePassword"]
+        keyAlias keystoreProps["keyAlias"]
+        keyPassword keystoreProps["keyPassword"]
+      }
+    }
+  }
+
   defaultConfig {
     applicationId "fr.ma.agent"
     minSdk 26            // TYPE_APPLICATION_OVERLAY existe a partir d ici
@@ -54,6 +72,13 @@ android {
       minifyEnabled true
       shrinkResources true
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+      // signe avec la cle release si elle existe (fini "source inconnue")
+      if (keystorePropsFile.exists()) signingConfig signingConfigs.release
+    }
+    debug {
+      // le debug servi au telephone porte AUSSI la cle release : Android le reconnait
+      // comme la meme app d'une mise a jour a l'autre (pas de "source inconnue").
+      if (keystorePropsFile.exists()) signingConfig signingConfigs.release
     }
   }
 

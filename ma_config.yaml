@@ -178,17 +178,11 @@ vision:
 # Local servers whose up/down status the applet shows (probed each daemon loop).
 servers:
   liste:
-    - {name: reranker,   port: 34581}
-    - {name: embeddings, port: 39595}
     - {name: llama-local, port: 8091}
     - {name: comfyui,    port: 8188}
     - {name: krita,      proc: krita}
     - {name: blender,    proc: blender}
     - {name: unity,      proc: unity}
-    # LA voice residents — asr/tts are ports, kws sleeps by design (idle), indra is a binary
-    - {name: asr,        port: 8084, line: 2}
-    - {name: tts,        port: 8092, line: 2}
-    - {name: kws,        unit: la-kws.service, idle: true, line: 2}
     - {name: indra,      bin: "~/Applications/indra-ocr/.venv/bin/indra-ocr", line: 2}
 
 # Fixed system prompts live here (what moves is injected at runtime from stats/skills).
@@ -271,9 +265,9 @@ prompts:
 
 # System 1 — reranking (CPU/GPU, no generative call). Two local llama.cpp servers.
 system1:
-  rerank_url: "http://127.0.0.1:34581/v1"   # bge-reranker-v2-m3 (pooling rank)
+  rerank_url: "http://127.0.0.1:8091/v1"   # bge-reranker-v2-m3 (pooling rank) — via le routeur MA
   rerank_model: "bge-reranker-v2-m3-Q4_K_M"
-  embed_url: "http://127.0.0.1:39595/v1"    # harrier-oss embeddings
+  embed_url: "http://127.0.0.1:8091/v1"    # harrier-oss embeddings — via le routeur MA
   embed_model: "harrier-oss-v1-270M-Q8_0"
   db_path: "state/rerank.db"
   timeout: 30

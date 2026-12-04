@@ -1,0 +1,13 @@
+[Unit]
+Description=MA - local llama.cpp router (models on :8091; reranker/embed children)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/moussa/Documents/MINIMAL_AGENT
+ExecStart=/home/moussa/Applications/llama.cpp/build_cuda/bin/llama-server --models-preset /home/moussa/Documents/MINIMAL_AGENT/models.ini --models-max 6 --port 8091 --host 127.0.0.1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

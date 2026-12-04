@@ -155,8 +155,7 @@ def run():
                         print("[reflex] error:", _re)
                 if answered:
                     ui.add_message("orchestrator", answered, kind="to_user", for_user=True)
-                    if voice is not None:
-                        voice.say(answered)
+                    if voice is not None:      # _emit_user already spoke it via the listener
                         voice.enabled = False
                 else:
                     try:

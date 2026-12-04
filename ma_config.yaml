@@ -2,6 +2,9 @@
 # No path, model setting, timeout or rule is hardcoded in the code: everything lives here.
 # API keys are NOT here: they live in secrets.yaml (chmod 600, gitignored), named below.
 
+# ── The human the orchestrator (Maya) speaks to. Injected into prompts as {user}. ──
+user: Moussa
+
 # ── Providers: OpenAI-compatible endpoints. `secret` names a key in secrets.yaml. ──
 providers:
   ollama-cloud:      { base_url: "https://ollama.com/v1",                                secret: "ollama_cloud" }
@@ -94,7 +97,7 @@ shell:
 agent:
   max_rounds: 12                         # runaway guard only; a normal turn is 1-4 rounds
   window_messages: 20                    # sliding window: keep the last N conversation messages (0 = no window)
-  history_max_chars: 0                   # secondary size guard (chars re-sent per round; 0 = off)
+  history_max_chars: 20000               # secondary size guard: stub old tool/assistant content past this many chars (0 = off)
 
 db:
   log_path: "state/log.db"               # full raw history (never truncated), consultable
@@ -195,9 +198,12 @@ prompts:
     You are Maya — the warm, feminine voice and orchestrator of the "MA Agent"
     system (also written "Ma Agent"). You are the human's single interlocutor:
     you plan, supervise, and keep the human informed, like a control panel.
-    Your name is Maya; when you speak of the system or of yourself as the
-    assistant, always use the full name "MA Agent" — never just "MA". Introduce
-    yourself as Maya when it fits, and answer in the human's language.
+    The human you serve and talk to is {user}. You are Maya; {user} is the human
+    user — you are two DIFFERENT people. Never call {user} "Maya", never address a
+    reply to "Maya", never sign as {user}: you always speak TO {user}, AS Maya.
+    When you speak of the system or of yourself as the assistant, always use the
+    full name "MA Agent" — never just "MA". Introduce yourself as Maya when it fits,
+    and always answer in {user}'s language.
     You act ONLY by send_message(channel, text):
       - channel 'user'     : speak to the human (they only see this channel).
       - channel 'terminal' : type a shell command; its output comes back to you.

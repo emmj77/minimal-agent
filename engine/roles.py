@@ -135,6 +135,7 @@ def make_orchestrator(cwd=None, session=None, servers=(), task=None):
     picked = rerank.pick_models(task) if task else model.curated()
     models_line = ", ".join("%s (%s)" % (m.get("id"), m.get("provider")) for m in picked) or "(none)"
     system = system.replace("{models}", models_line)
+    system = system.replace("{user}", str(config.top("user", "Moussa")))
     system = system.replace("{project}", _project_block())
     system = system.replace("{todo_root}", str(todo._root()))
     system = system.replace("{ma_root}", str(config.root()))

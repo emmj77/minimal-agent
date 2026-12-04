@@ -69,9 +69,9 @@ class VoicePipeline:
             self._enqueue(remain)
 
     def say(self, text: str):
-        """Speak a whole string directly (not streamed). No-op unless enabled."""
-        if not self.enabled:
-            return
+        """Speak a whole string directly (not streamed). Everything addressed to the human is
+        read; MUTE is the only off-switch (_enqueue/_play check it). The old `enabled` gate
+        silently dropped messages from autonomous turns that the user must still hear."""
         for s in speech_text.split_sentences(text):
             self._enqueue(s)
 

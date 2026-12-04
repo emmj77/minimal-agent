@@ -36,16 +36,34 @@ android {
   namespace 'fr.ma.agent'
   compileSdk 34
 
-  // clé de signature lue depuis keystore.properties (gitignoré, chmod 600) si present.
-  def keystorePropsFile = rootProject.file("keystore.properties")
+  // clé de signature : lue depuis le .env unique de la racine (gitignoré, chmod 600).
+  // Repli sur l'ancien keystore.properties s'il existe encore.
   def keystoreProps = new Properties()
-  if (keystorePropsFile.exists()) {
+  def rootEnv = rootProject.file("../.env")
+  if (rootEnv.exists()) {
+    rootEnv.withInputStream { stream ->
+      stream.eachLine { line ->
+        line = line.trim()
+        if (line && !line.startsWith("#") && line.contains("=")) {
+          def i = line.indexOf("=")
+          def k = line.substring(0, i).trim()
+          def v = line.substring(i + 1).trim()
+          def map = ["MA_KEYSTORE_FILE": "storeFile", "MA_STOREPASS": "storePassword",
+                     "MA_KEY_ALIAS": "keyAlias", "MA_KEYPASS": "keyPassword"]
+          if (map.containsKey(k)) keystoreProps[map[k]] = v
+        }
+      }
+    }
+  }
+  def keystorePropsFile = rootProject.file("keystore.properties")
+  if (!keystoreProps["storeFile"] && keystorePropsFile.exists()) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
   }
+  def hasSigning = keystoreProps["storeFile"] != null
 
   signingConfigs {
     release {
-      if (keystorePropsFile.exists()) {
+      if (hasSigning) {
         storeFile file(keystoreProps["storeFile"])
         storePassword keystoreProps["storePassword"]
         keyAlias keystoreProps["keyAlias"]
@@ -73,12 +91,12 @@ android {
       shrinkResources true
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
       // signe avec la cle release si elle existe (fini "source inconnue")
-      if (keystorePropsFile.exists()) signingConfig signingConfigs.release
+      if (hasSigning) signingConfig signingConfigs.release
     }
     debug {
       // le debug servi au telephone porte AUSSI la cle release : Android le reconnait
       // comme la meme app d'une mise a jour a l'autre (pas de "source inconnue").
-      if (keystorePropsFile.exists()) signingConfig signingConfigs.release
+      if (hasSigning) signingConfig signingConfigs.release
     }
   }
 

@@ -41,16 +41,41 @@ def _token_path():
 
 
 def _client():
+    # priorité : variables GOOGLE_* du .env unique ; sinon l'ancien JSON
+    cid = config.secret("GOOGLE_CLIENT_ID")
+    if cid:
+        return {
+            "client_id": cid,
+            "client_secret": config.secret("GOOGLE_CLIENT_SECRET", ""),
+            "auth_uri": config.secret("GOOGLE_AUTH_URI", "https://accounts.google.com/o/oauth2/auth"),
+            "token_uri": config.secret("GOOGLE_TOKEN_URI", TOKEN_URL),
+            "redirect_uris": [u for u in config.secret("GOOGLE_REDIRECT_URIS", "").split(",") if u],
+        }
     with open(_client_path()) as fh:
         d = json.load(fh)
     return d.get("installed") or d.get("web") or d
 
 
 def available():
+    if config.secret("GOOGLE_CLIENT_ID"):
+        return True
     return os.path.exists(_client_path())
 
 
 def _load_token():
+    # priorité : le .env unique
+    if config.secret("GOOGLE_REFRESH_TOKEN"):
+        try:
+            exp = float(config.secret("GOOGLE_TOKEN_EXPIRES_AT", "") or 0)
+        except (TypeError, ValueError):
+            exp = 0.0
+        return {
+            "access_token": config.secret("GOOGLE_ACCESS_TOKEN", ""),
+            "refresh_token": config.secret("GOOGLE_REFRESH_TOKEN", ""),
+            "scope": config.secret("GOOGLE_TOKEN_SCOPE", ""),
+            "token_type": config.secret("GOOGLE_TOKEN_TYPE", "Bearer"),
+            "expires_at": exp,
+        }
     try:
         with open(_token_path()) as fh:
             return json.load(fh)
@@ -58,7 +83,46 @@ def _load_token():
         return None
 
 
+_ENV_KEYS = ("GOOGLE_ACCESS_TOKEN", "GOOGLE_REFRESH_TOKEN", "GOOGLE_TOKEN_SCOPE",
+             "GOOGLE_TOKEN_TYPE", "GOOGLE_TOKEN_EXPIRES_AT", "GOOGLE_TOKEN_EXPIRES_IN",
+             "GOOGLE_REFRESH_TOKEN_EXPIRES_IN")
+
+
 def _save_token(tok):
+    """Met à jour les lignes GOOGLE_* du .env unique (source de vérité). Repli JSON si absent."""
+    env_path = os.environ.get("MA_ENV", config.abspath(".env", ".env"))
+    if os.path.exists(env_path):
+        vals = {
+            "GOOGLE_ACCESS_TOKEN": tok.get("access_token", ""),
+            "GOOGLE_REFRESH_TOKEN": tok.get("refresh_token", ""),
+            "GOOGLE_TOKEN_SCOPE": tok.get("scope", ""),
+            "GOOGLE_TOKEN_TYPE": tok.get("token_type", "Bearer"),
+            "GOOGLE_TOKEN_EXPIRES_AT": tok.get("expires_at", ""),
+            "GOOGLE_TOKEN_EXPIRES_IN": tok.get("expires_in", ""),
+            "GOOGLE_REFRESH_TOKEN_EXPIRES_IN": tok.get("refresh_token_expires_in", ""),
+        }
+        lines = []
+        with open(env_path) as fh:
+            lines = fh.readlines()
+        seen = set()
+        out = []
+        for ln in lines:
+            k = ln.split("=", 1)[0].strip() if "=" in ln else None
+            if k in vals:
+                out.append("%s=%s\n" % (k, vals[k]))
+                seen.add(k)
+            else:
+                out.append(ln)
+        for k, v in vals.items():
+            if k not in seen:
+                out.append("%s=%s\n" % (k, v))
+        tmp = env_path + ".tmp"
+        with open(tmp, "w") as fh:
+            fh.writelines(out)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, env_path)
+        return
+    # repli : ancien JSON
     p = _token_path()
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = p + ".tmp"

@@ -5,6 +5,7 @@ __pycache__/
 
 # Personal / local state (never publish)
 state/
+.env
 secrets.yaml
 secrets/
 

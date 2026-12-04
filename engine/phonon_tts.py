@@ -11,6 +11,8 @@ then optionally sped up with ffmpeg atempo (pitch preserved, no temp files).
 
 from __future__ import annotations
 
+import contextlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +20,24 @@ from pathlib import Path
 import numpy as np
 
 from . import config, speech_text
+
+
+@contextlib.contextmanager
+def _quiet_stderr():
+    """Silence the onnxruntime schema-registration spam emitted at model load."""
+    try:
+        saved = os.dup(2)
+    except OSError:
+        yield
+        return
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull, 2)
+        yield
+    finally:
+        os.dup2(saved, 2)
+        os.close(saved)
+        os.close(devnull)
 
 
 class PhononTTS:
@@ -29,10 +49,11 @@ class PhononTTS:
         self.pronounce = config.get("voice", "pronounce", None)
         # run_onnx.py + tools/ live in the model dir
         sys.path.insert(0, str(base))
-        from run_onnx import Phonon, SR  # noqa: E402
-        self._SR = SR
-        self._p = Phonon(base / self.subdir, threads=int(threads or config.get("voice", "threads", 8) or 8),
-                         chunk=chunk)
+        with _quiet_stderr():
+            from run_onnx import Phonon, SR  # noqa: E402
+            self._SR = SR
+            self._p = Phonon(base / self.subdir, threads=int(threads or config.get("voice", "threads", 8) or 8),
+                             chunk=chunk)
 
     @property
     def sr(self) -> int:

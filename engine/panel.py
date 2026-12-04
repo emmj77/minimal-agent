@@ -767,14 +767,13 @@ class Panel(Gtk.Window):
         return False
 
     def _tick_info(self):
-        """Dedicated Info refresh every INFO_MS, only while the Info tab is visible (avoids
-        needless nvidia-smi churn). Uses self.info_scroll — the REAL notebook page. The old
-        code used info_box.get_parent(), which is the ScrolledWindow's internal viewport, so
-        page_num() returned -1 and the Info page never repainted (frozen on startup values)."""
+        """Refresh the Info tab every INFO_MS, UNCONDITIONALLY. Reliability over the tiny
+        nvidia-smi cost: the page is always current whenever the user looks at it, with no
+        dependency on which tab is selected (tab detection proved fragile). _on_page_switch
+        still paints it instantly on switch."""
         try:
-            if self.notebook.get_current_page() == self.notebook.page_num(self.info_scroll):
-                self._info_at = __import__("time").time()
-                self._render_info()
+            self._info_at = __import__("time").time()
+            self._render_info()
         except Exception:
             pass
         return True

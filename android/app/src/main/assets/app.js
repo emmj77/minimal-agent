@@ -38,7 +38,7 @@
   const el = {
     thread: $('#thread'), empty: $('#empty'),
     statusLine: $('#statusLine'), jarvisBtn: $('#jarvisBtn'), residentsBtn: $('#residentsBtn'), activityBtn: $('#activityBtn'),
-    orb: $('#orb'), orbHint: $('#orbHint'),
+    orb: $('#orb'), orbHint: $('#orbHint'), stopBtn: $('#stopBtn'),
     input: $('#input'), composer: $('#composer'), sendBtn: $('#sendBtn'),
     micBtn: $('#micBtn'), attachBtn: $('#attachBtn'),
     recBar: $('#recBar'), recTime: $('#recTime'), recCancel: $('#recCancel'), recSend: $('#recSend'),
@@ -113,6 +113,17 @@
     const a = A();
     if (!a || typeof a[name] !== 'function') { toast('Disponible seulement dans l’application'); return; }
     try { a[name](...args); } catch (e) { toast('Action indisponible'); }
+  }
+
+  // POST a gesture straight to the station's /api (used for barge-in interrupt).
+  function postGesture(gesture, args) {
+    const base = (S.address || '').replace(/\/+$/, '');
+    if (!base) { toast('Adresse du poste absente'); return Promise.resolve(); }
+    return fetch(base + '/api', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gesture, args: args || {} }),
+    }).catch(() => {});
   }
 
   function toast(text) {
@@ -681,6 +692,7 @@
     setBanner(st);
     adoptThread(st.thread);          // la meme source que le dashboard : les lignes de la session
     renderInfo(st);                  // page Info : serveurs actifs + état machine
+    if (el.stopBtn) el.stopBtn.classList.toggle('hidden', !st.speaking);
   }
 
   // Page Info : les serveurs (up/down) + l'état de la machine, tels que Minimal Agent les sert.
@@ -1285,6 +1297,10 @@
   function wire() {
     el.micBtn.addEventListener('click', toggleRec);
     el.orb.addEventListener('click', toggleRec);
+    if (el.stopBtn) el.stopBtn.addEventListener('click', () => {
+      postGesture('interrupt');
+      el.stopBtn.classList.add('hidden');
+    });
     el.recCancel.addEventListener('click', () => { call('cancelVoice'); setRecording(false); });
     el.recSend.addEventListener('click', () => call('stopVoice'));
 

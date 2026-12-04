@@ -137,6 +137,11 @@ class VoicePipeline:
                 return
             time.sleep(0.05)
 
+    def busy(self) -> bool:
+        """True while something is queued or currently playing (app shows Stop)."""
+        playing = self._proc is not None and self._proc.poll() is None
+        return (not self._q.empty()) or playing
+
     def close(self):
         self.interrupt()
         self._alive = False

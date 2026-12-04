@@ -30,7 +30,8 @@ def _blank():
             "workers": [], "servers": [], "models": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
             "chat": {"no": 1, "since": 0, "chars": 0, "tokens": 0},
-            "pending_for_user": 0, "thinking": False, "reasoning": "", "streaming": ""}
+            "pending_for_user": 0, "thinking": False, "reasoning": "", "streaming": "",
+            "speaking": False}
 
 
 def _load():
@@ -155,11 +156,21 @@ def set_reasoning(text):
     _save(d)
 
 
-def set_streaming(text):
+def set_streaming(text: str):
     """Live buffer of the orchestrator's reply while it streams token-by-token (panel shows it
     growing). Empty string clears it once the final message is persisted."""
     d = _load()
     d["streaming"] = str(text or "")
+    _save(d)
+
+
+def set_speaking(flag):
+    """True while the voice pipeline is playing a reply (app shows a Stop button)."""
+    d = _load()
+    flag = bool(flag)
+    if d.get("speaking") == flag:
+        return
+    d["speaking"] = flag
     _save(d)
 
 

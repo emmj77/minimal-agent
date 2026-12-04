@@ -126,6 +126,8 @@ def run():
         if time.time() - last_server >= server_every:
             ui.set_servers(_server_status())
             last_server = time.time()
+            if voice is not None:
+                ui.set_speaking(voice.busy())
 
         # 1. human messages from the applet -> always wake immediately
         msgs = _pending_user()

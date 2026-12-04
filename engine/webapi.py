@@ -148,6 +148,7 @@ def _state():
         "head": {"sections": _head_sections(d)},
         "thread": _thread(msgs),
         "spoken": {},
+        "speaking": bool(d.get("speaking")),
         "terminal": {"feed": [{"kind": t.get("agent", ""), "text": t.get("command", "")}
                               for t in (d.get("tool_calls") or [])[-40:]]},
     }
@@ -222,6 +223,16 @@ def _gesture(gesture, args):
         return _engine_take(args.get("alias", ""))
     if g == "client_note":
         return {"ok": True}
+    if g == "interrupt":
+        # barge-in: drop the signal the daemon watches to stop the voice
+        try:
+            p = config.abspath("state/interrupt", "state/interrupt")
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as fh:
+                fh.write("1")
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
     if g in ("voice_hear", "voice_say"):
         return {"ok": False, "text": "", "error": "le pipeline sonore n'est pas encore branché"}
     if g == "chat_post":

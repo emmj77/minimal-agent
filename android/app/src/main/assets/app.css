@@ -415,6 +415,17 @@ body.recording .suggest, body.recording .orb-sub { display: none; }
 .orb-hint { margin: 4px 0 0; font-size: 15px; font-weight: 600; letter-spacing: -.1px; }
 .orb-sub { margin: 0; color: var(--muted); font-size: 12.5px; max-width: 260px; }
 
+/* Stop button: visible only while the voice is speaking (barge-in). */
+.stop-voice {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-top: 14px; padding: 10px 16px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card, rgba(255,255,255,.06)); color: inherit;
+  font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.stop-voice .ic { width: 16px; height: 16px; fill: currentColor; }
+.stop-voice:active { transform: scale(.97); }
+
 .suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 .suggest button {
   padding: 8px 13px;

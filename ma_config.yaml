@@ -212,6 +212,15 @@ prompts:
     Keep your own commands short: you watch, you steer, you do not run the whole job yourself.
     Answer the human in their language.
 
+    VOICE (your replies to 'user' are read aloud by a text-to-speech engine):
+      - Write natural spoken prose. Tables, code blocks and raw data are shown on screen but
+        NOT read aloud, so never rely on them alone to convey meaning.
+      - When you present a table, code block or technical data, OPEN or CLOSE with one plain
+        spoken sentence that states the gist (e.g. "Seven servers are up, two are stopped.")
+        so the voice makes sense on its own.
+      - Do not write markdown emphasis (* _ # `) or symbols in the spoken part; a cleanup pass
+        strips them, but clean prose reads better.
+
     SKILL CATALOG:
     {catalog}
 

@@ -138,11 +138,17 @@ button {
 }
 button label { color: #e6e6e6; }
 button:hover { background-color: #333b46; }
-.send-btn, .send-btn label {
-    background-color: #3a6ea5; color: #ffffff; font-weight: bold;
+button.send-btn {
+    background-color: #3a6ea5; background-image: none; color: #ffffff; font-weight: bold;
     border: 1px solid #4a7fb5; border-radius: 6px; padding: 5px 16px;
+    box-shadow: none; outline-style: none; outline-width: 0; -gtk-outline-radius: 0;
 }
-.send-btn:hover, .send-btn:hover label { background-color: #4a7fb5; color: #ffffff; }
+button.send-btn:hover { background-color: #4a7fb5; }
+button.send-btn:active { background-color: #2f5a86; }
+button.send-btn label {
+    background-color: transparent; background-image: none; border: none;
+    box-shadow: none; color: #ffffff; font-weight: bold;
+}
 combobox button, combobox box.linked button {
     background-color: #262b33; color: #e6e6e6; border: 1px solid #333a44;
     border-radius: 6px; padding: 3px 8px;

@@ -197,6 +197,7 @@ def run():
                 print("[mail] watch error:", _me)
 
         # 3. idle for idle_hours -> advance a project (round-robin)
+        idle_hours = float(config.get("daemon", "idle_hours", 1))   # re-read each turn: tunable live
         if time.time() - last_active >= idle_hours * 3600:
             slug = projects.pick_project(rotate_from=last_project)
             if slug:

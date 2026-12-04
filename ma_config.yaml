@@ -93,6 +93,7 @@ shell:
 
 agent:
   max_rounds: 12                         # runaway guard only; a normal turn is 1-4 rounds
+  history_max_chars: 24000               # max context chars re-sent each round (older tool results get stubbed); 0 = off
 
 db:
   log_path: "state/log.db"               # full raw history (never truncated), consultable
@@ -125,7 +126,8 @@ projects:
   dir: "projects"                        # projects/<slug>/{project.yml,project.md,bigtodo.md}
 
 daemon:
-  idle_hours: 1                          # if idle, wake the orchestrator every N hours to advance a project
+  idle_hours: 1                          # if idle, wake the orchestrator every N hours to advance a project (re-read each turn; tune live via overrides 'daemon.idle_hours')
+  auto_todo: true                        # wake to finish an unfinished todo (needs its path readable, e.g. /mnt/workspace via sandbox.extra_read)
   inbox_poll: 1.5                        # seconds between inbox/worker checks
   backoff_s: 60                          # seconds to wait before retrying a stuck open todo
   server_poll_s: 10                      # seconds between local-server status probes

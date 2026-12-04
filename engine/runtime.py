@@ -43,6 +43,29 @@ class Agent:
         self._last_reasoning = ""        # chain-of-thought of the current turn (for bubbles)
         BUS.register(name)
 
+    def _compact(self):
+        """Bound the context sent to the model each round. A wake can run up to
+        `agent.max_rounds` rounds, and every round re-sends the FULL message list — so
+        without a cap the prompt grows unbounded (big tool outputs reinjected again and
+        again). Keep the newest messages intact; once the accumulated size passes
+        `agent.history_max_chars`, stub older tool/assistant content to a short marker
+        (structure — role, tool_call_id — is preserved so the API stays valid)."""
+        budget = int(config.get("agent", "history_max_chars", 24000))
+        msgs = self.messages
+        n = len(msgs)
+        if n <= 3 or budget <= 0:
+            return
+        total = 0
+        for i in range(n - 1, 0, -1):          # newest -> oldest, skip system (0)
+            m = msgs[i]
+            c = str(m.get("content") or "")
+            keep_full = i >= n - 2             # the two newest stay whole
+            if not keep_full and total + len(c) > budget and not c.startswith("[…"):
+                if len(c) > 80:
+                    m["content"] = "[… %d car. tronqués pour économiser le contexte …]" % len(c)
+                    c = m["content"]
+            total += len(c)
+
     def _refresh_memory(self):
         """Re-substitute the MEMORY section of the system prompt with the current recap."""
         if not self.messages or self.messages[0].get("role") != "system":
@@ -60,6 +83,7 @@ class Agent:
         the plain blocking call (their internals are private). Falls back to chat() if the
         stream fails on every provider. The turn's reasoning is stashed on self._last_reasoning
         so the send_message tool path can attach it to the user bubble."""
+        self._compact()                 # bound the context before it hits the model
         if self.name != "orchestrator":
             msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
                              model=self.model_name, effort=self.effort)

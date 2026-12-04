@@ -13,7 +13,7 @@ No 'delegate' message, no synchronous call: the todo folder IS the delegation ch
 import time
 
 from . import bus as busmod
-from . import roles, shell, todo, tunnel, ui
+from . import roles, shell, todo, tunnel, ui, agentdb
 from . import config
 
 BUS = busmod.BUS
@@ -89,11 +89,16 @@ class Session:
         for name in todo.workers_with_tasks():
             if name in self.workers:
                 continue
-            # attach the tunnel declared on the worker's open task (start it at step 1)
+            # attach the tunnel declared on the worker's open task. Do NOT reset a tunnel the
+            # worker already started: only bind it when there is no state yet, or a DIFFERENT
+            # tunnel is now declared (then start fresh). Otherwise the step would rewind on each
+            # daemon re-spawn and the worker would never finish a long tunnel.
             tname = todo.tunnel_of(name)
             if tname:
                 try:
-                    tunnel.start(name, tname)
+                    cur = agentdb.tunnel_state_get(name)
+                    if not cur or cur.get("tunnel") != tname:
+                        tunnel.start(name, tname)
                 except Exception:
                     pass
             self.workers[name] = roles.make_worker(name, cwd=self.cwd, session=self.session_id)

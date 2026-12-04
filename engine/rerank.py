@@ -113,6 +113,43 @@ def _top_indices(docs, query, n):
     return [i for i, _ in ranked[:n]] if ranked else list(range(min(n, len(docs))))
 
 
+def passages(query, text, max_chunks=None, chunk_lines=14, overlap=4, top=3, max_chars=1200):
+    """Locate the most relevant PASSAGES of a big text for `query`, instead of injecting the
+    whole file. Splits into overlapping line-windows (kept under `max_chars` — the reranker
+    rejects oversized documents), reranks them, and returns the top windows re-joined with their
+    real line numbers: 'L120-133\\n<lines>'. 0 token (reranker local). Falls back to the text
+    unchanged if the reranker is down or the text is already small."""
+    lines = (text or "").splitlines()
+    if len(lines) <= chunk_lines:
+        return text or ""
+    step = max(1, chunk_lines - overlap)
+    chunks, starts = [], []
+    for s in range(0, len(lines), step):
+        win = lines[s:s + chunk_lines]
+        if not win:
+            break
+        block = "\n".join(win)
+        # the reranker drops documents over ~1.2k chars -> skip/trim oversized windows
+        if len(block) > max_chars:
+            block = block[:max_chars]
+        chunks.append(block)
+        starts.append(s)
+        if max_chunks and len(chunks) >= max_chunks:
+            break
+    if len(chunks) <= 1:
+        return text
+    ranked = rerank(query, chunks)
+    if not ranked:
+        return text[:max_chars * top]          # reranker down: head fallback, still bounded
+    picked = sorted(i for i, _ in ranked[:top])
+    out = []
+    for i in picked:
+        s = starts[i]
+        e = min(s + chunk_lines, len(lines))
+        out.append("L%d-%d\n%s" % (s + 1, e, chunks[i]))
+    return "\n...\n".join(out)
+
+
 def pick_models(task, n=None):
     """Pick the top-N curated models most relevant to `task`, by reranking its tags.
 

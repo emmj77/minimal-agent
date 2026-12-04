@@ -319,3 +319,4 @@ machine:
     port: 7800                            # first port of the editor range (7800-7849)
   comfyui:
     port: 8188
+    dir: "assets/comfyui"                  # local copy of scripts/ + workflows/ (relative to project root; self-contained)

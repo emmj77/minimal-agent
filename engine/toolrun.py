@@ -131,13 +131,15 @@ def toolrun(name, args=None, cwd=None):
 
     if command:
         script = _substitute(command, values)
+        env = dict(os.environ)
+        env.setdefault("MA_ROOT", config.root())
         try:
             done = subprocess.run(
                 ["bash", "-c", script],
                 capture_output=True, text=True,
                 timeout=timeout or 120,
                 cwd=cwd or None,
-                env=os.environ,
+                env=env,
             )
         except subprocess.TimeoutExpired:
             return {"ok": False, "result": "", "why": "timeout %ss" % (timeout or 120)}

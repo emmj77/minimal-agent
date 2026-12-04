@@ -99,6 +99,21 @@
       </div>
     </section>
 
+    <!-- MAIL -->
+    <section id="viewMail" class="view hidden">
+      <div class="page">
+        <div class="card">
+          <div class="card-head"><h2>Boîte de réception</h2><span id="mailMeta" class="tag">—</span></div>
+          <div class="row between">
+            <span class="muted small">Non lus via Gmail (emmj77@gmail.com)</span>
+            <button id="mailRefresh" class="ghost sm" type="button">Rafraîchir</button>
+          </div>
+          <div id="mailList" class="mail-list"><p class="muted small">Ouvre l'onglet pour charger…</p></div>
+        </div>
+        <p class="foot-note">Lecture seule, depuis le poste. Demande à Ma Agent d'ouvrir un mail pour le détail.</p>
+      </div>
+    </section>
+
     <!-- RÉGLAGES -->
     <section id="viewSettings" class="view hidden">
       <div class="page">
@@ -227,6 +242,10 @@
     <button class="tab" type="button" data-tab="activity">
       <svg viewBox="0 0 24 24" class="ic"><path d="M3 12h4l2.5-6 3 12L15 12h6"/></svg>
       <span>Info</span>
+    </button>
+    <button class="tab" type="button" data-tab="mail">
+      <svg viewBox="0 0 24 24" class="ic"><path d="M3 6h18v12H3z"/><path d="M3 6l9 7 9-7"/></svg>
+      <span>Mail</span>
     </button>
     <button class="tab" type="button" data-tab="settings">
       <svg viewBox="0 0 24 24" class="ic"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-4l-.4 2.1a7 7 0 0 0-1.7 1l-2.3-1-2 3.4L6 11a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 1.7 1l.4 2.1h4l.4-2.1a7 7 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1z"/></svg>

@@ -223,6 +223,17 @@ def _gesture(gesture, args):
         return _engine_take(args.get("alias", ""))
     if g == "client_note":
         return {"ok": True}
+    if g == "gmail_digest":
+        # the app's Gmail shortcut: recent unread messages as a compact list
+        try:
+            import engine.gmail as gmail
+            from . import google_oauth as gauth
+            if not gauth.available() or not gauth.access_token():
+                return {"ok": False, "error": "Gmail non connecte"}
+            d = gmail.digest()
+            return {"ok": True, "count": d["count"], "messages": d["messages"]}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
     if g == "interrupt":
         # barge-in: drop the signal the daemon watches to stop the voice
         try:

@@ -155,6 +155,9 @@ class Agent:
         if not channel:
             return {"status": "fault", "result": "missing channel"}
 
+        if channel == "gmail":
+            return self._gmail_act(text)
+
         if channel == busmod.TERMINAL:
             is_worker = (self.role == "worker" or str(self.name).startswith("worker"))
             term = shell.terminal(self.cwd, key=self.name,
@@ -198,6 +201,34 @@ class Agent:
         if self.name != "orchestrator":         # surface worker <-> worker in the UI
             ui.add_message(self.name + "→" + channel, text, kind="worker_report")
         return {"status": "ok", "result": "delivered to " + channel}
+
+    # ── gmail channel (orchestrator tool) ──
+    def _gmail_act(self, text):
+        """The orchestrator asks the mailbox. Commands: 'digest', 'unread', 'read <id>', 'mark <id>'."""
+        import engine.gmail as gmail
+        from . import google_oauth as gauth
+        cmd = (text or "").strip()
+        low = cmd.lower()
+        try:
+            if not gauth.available() or not gauth.access_token():
+                return {"status": "fault", "result": "Gmail non connecte (lance l'autorisation Google)."}
+            if low.startswith("read "):
+                mid = cmd.split(None, 1)[1].strip()
+                body = gmail.get_body(mid)
+                db.log_event(self.session, self.name, "gmail:read", mid)
+                return {"status": "ok", "result": body[:4000]}
+            if low.startswith("mark "):
+                mid = cmd.split(None, 1)[1].strip()
+                gmail.mark_read(mid)
+                return {"status": "ok", "result": "message %s marque lu" % mid}
+            # default: digest / unread
+            d = gmail.digest()
+            ui.add_tool_call(self.name, "gmail:digest", d["plain"])
+            db.log_event(self.session, self.name, "gmail:digest", d["plain"])
+            return {"status": "ok", "result": d["plain"], "count": d["count"],
+                    "messages": d["messages"]}
+        except Exception as e:
+            return {"status": "fault", "result": "gmail erreur: %s" % e}
 
     # ── report safety net ──
     def _report(self, text, why):

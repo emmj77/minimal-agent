@@ -126,6 +126,44 @@
     }).catch(() => {});
   }
 
+  // Same, but resolves to the parsed JSON (or null).
+  function postGestureJson(gesture, args) {
+    const base = (S.address || '').replace(/\/+$/, '');
+    if (!base) { toast('Adresse du poste absente'); return Promise.resolve(null); }
+    return fetch(base + '/api', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gesture, args: args || {} }),
+    }).then(r => r.json()).catch(() => null);
+  }
+
+  // Load unread mail into the Mail tab.
+  function loadMail() {
+    const list = $('#mailList'), meta = $('#mailMeta');
+    if (meta) meta.textContent = '…';
+    postGestureJson('gmail_digest').then(d => {
+      if (!d || !d.ok) {
+        if (list) list.innerHTML = '<p class="muted small">' + ((d && d.error) || 'Gmail indisponible') + '</p>';
+        if (meta) meta.textContent = '—';
+        return;
+      }
+      if (meta) meta.textContent = (d.count || 0) + ' non lus';
+      if (!list) return;
+      list.innerHTML = '';
+      const msgs = d.messages || [];
+      if (!msgs.length) { list.innerHTML = '<p class="muted small">Aucun mail non lu.</p>'; return; }
+      msgs.forEach(m => {
+        const row = document.createElement('div');
+        row.className = 'mail-row';
+        const from = document.createElement('div'); from.className = 'mail-from'; from.textContent = m.from;
+        const subj = document.createElement('div'); subj.className = 'mail-subj'; subj.textContent = m.subject;
+        const snip = document.createElement('div'); snip.className = 'mail-snip'; snip.textContent = m.snippet || '';
+        row.appendChild(from); row.appendChild(subj); row.appendChild(snip);
+        list.appendChild(row);
+      });
+    });
+  }
+
   function toast(text) {
     el.toast.textContent = text;
     el.toast.classList.add('show');
@@ -1231,9 +1269,11 @@
     $$('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
     $('#viewChat').classList.toggle('hidden', name !== 'chat');
     $('#viewActivity').classList.toggle('hidden', name !== 'activity');
+    $('#viewMail').classList.toggle('hidden', name !== 'mail');
     $('#viewSettings').classList.toggle('hidden', name !== 'settings');
     el.composer.classList.toggle('hidden', name !== 'chat' || S.recording);
     if (name === 'activity') { call('plan'); call('refreshShared'); }
+    if (name === 'mail') { loadMail(); }
     if (name === 'settings') { paint(); call('appVersion'); }
     if (name === 'chat') scrollBottom(true);
   }
@@ -1387,6 +1427,7 @@
     if (el.approvalYes) el.approvalYes.addEventListener('click', () => { toast('Approbation…'); call('approve'); });
     if (el.approvalNo) el.approvalNo.addEventListener('click', () => { call('deny'); });
     if (el.btnUpdate) el.btnUpdate.addEventListener('click', () => { toast('Mise à jour…'); call('updateApp'); });
+    const mailRef = $('#mailRefresh'); if (mailRef) mailRef.addEventListener('click', loadMail);
     S.voiceApproval = localStorage.getItem('voiceApproval') !== '0';
     S.wakeWord = localStorage.getItem('wakeWord') === '1';
     if (el.voiceApproval) {

@@ -1012,3 +1012,11 @@ body.speaking .avatar i { animation: corePulse 1.1s ease-in-out infinite; }
 .mach-verdict { font-weight: 600; text-align: right; font-family: ui-monospace, monospace; }
 .mach-verdict.ok { color: var(--text); }
 .mach-verdict.bad { color: #e07a7a; }
+
+/* Mail tab — liste des non-lus */
+.mail-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.mail-row { display: flex; flex-direction: column; gap: 2px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+.mail-row:last-child { border-bottom: none; }
+.mail-from { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-subj { font-size: 14px; font-weight: 600; }
+.mail-snip { font-size: 12.5px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

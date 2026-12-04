@@ -113,6 +113,12 @@ class Agent:
                     m["content"] = "[… %d car. tronqués …]" % len(c)
                     c = m["content"]
                 total += len(c)
+        # a turn that ends on a `system` block (worker with window 0, or after trimming) makes
+        # most chat APIs return an EMPTY message: the model has no user turn to answer.
+        # Guarantee the prompt ends on a user/tool turn so the model always has something to do.
+        if self.messages and self.messages[-1].get("role") not in ("user", "tool"):
+            self.messages.append({"role": "user",
+                                  "content": "Continue."})
 
     def _refresh_memory(self):
         """Backwards-compatible alias: memory now lives in the volatile state block,

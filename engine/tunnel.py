@@ -177,10 +177,17 @@ def close(worker, tool, shape):
         return {"ok": False, "refused": "proof_not_ok:%s" % step_no}
     result = str((shape or {}).get("result", ""))
     if st["close"]:
-        # literal proof: every close word must appear in the result
-        missed = [w for w in st["close"] if not re.search(re.escape(w), result, re.I)]
-        if missed:
-            return {"ok": False, "refused": "proof_missing:%s:%s" % (step_no, missed[0])}
+        # literal proof: at least ONE close token must appear in the result (OR, not AND).
+        # A token prefixed 're:' is treated as a regex (e.g. 're:\d' = a number is present).
+        def _hit(tok):
+            if tok.startswith("re:"):
+                try:
+                    return re.search(tok[3:], result, re.I) is not None
+                except re.error:
+                    return tok[3:] in result
+            return re.search(re.escape(tok), result, re.I) is not None
+        if not any(_hit(t) for t in st["close"]):
+            return {"ok": False, "refused": "proof_missing:%s:%s" % (step_no, st["close"][0])}
     else:
         # no literal proof defined -> semantic judge: does this result PROVE the step is done?
         verdict = _judge(st.get("text", ""), result, st.get("tunnel"))

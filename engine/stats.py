@@ -4,6 +4,7 @@ Passive board — no routing, no message feed (the message feed lives in ui.py, 
 source). runtime.py updates counters; system_info() gives RAM + running local servers.
 """
 import os
+import re
 import shutil
 import socket
 import threading
@@ -39,6 +40,33 @@ def worker_done(worker_name, report=""):
         if worker_name in STATE["workers"]:
             STATE["workers"][worker_name]["status"] = "done"
         STATE["workers_active"] = max(0, STATE["workers_active"] - 1)
+
+
+def verify_report(text):
+    """Proof-carrying handoff check (deterministic, 0 token).
+
+    A worker report should carry verifiable evidence (a raw command line, an exit code, a file
+    path + line, an observed value) and explicitly declare its unresolved assumptions. We do NOT
+    block the report — the model must always be able to answer — but we ANNOTATE it for the
+    orchestrator so it knows how much to trust it and whether to re-check. Returns a short tag
+    string like '[evidence ok]' or '[!! NO EVIDENCE — verify]' / '[hypothesis: ...]', or ''."""
+    t = (text or "").strip()
+    if not t:
+        return ""
+    low = t.lower()
+    flags = []
+    # evidence signals: explicit marker, or a command/exit/path+line/observed value
+    has_marker = "evidence:" in low
+    has_signal = any(k in t for k in ("exit=", "exit code", "$ ", "sed -n", "=> ")) or \
+        bool(re.search(r"[\w./-]+\.\w+:\d+", t))       # path:line
+    if not has_marker and not has_signal:
+        flags.append("!! NO EVIDENCE — verify")
+    # declared assumptions
+    if "unresolved" in low or "hypothès" in low or "assumption" in low:
+        m = re.search(r"(unresolved[_\s]*assumptions?\s*:?\s*)([^\n|]+)", t, re.I)
+        if m and m.group(2).strip() not in ("", "-", "none", "aucune"):
+            flags.append("hypothesis:" + m.group(2).strip()[:60])
+    return ("[" + " | ".join(flags) + "]") if flags else "[evidence ok]"
 
 
 def _port_up(port):

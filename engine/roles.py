@@ -110,6 +110,10 @@ def _volatile_fn(servers, worker=None):
             wb = _workers_block(focus=worker)
             if wb:
                 stable.append("MY TASKS (done / in progress / next):\n" + wb)
+            # Rolling Intent Anchor: the deterministic compass, cached with the stable block
+            gb = todo.goal_block(worker)
+            if gb:
+                stable.append("INTENT ANCHOR (stay on target, do not drift):\n" + gb)
         # ── VOLATILE part (moves every call): system load, servers, totals, clock ──
         vol = []
         info = {}

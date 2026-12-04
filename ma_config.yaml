@@ -233,6 +233,11 @@ prompts:
     {models}
     To choose a skill id, list the catalog: sqlite3 {ma_root}/state/agent.db "select id,title,tags from skills"
     The harness auto-injects each task and its skill into the worker's context and starts it.
+    For any non-trivial worker, ALSO write an intent anchor goals_worker_NN.yaml in the same
+    folder — a short compass the worker keeps even as its history scrolls. This prevents goal
+    drift. Template:
+      printf 'objective: "<final goal in one line>"\ndone_when: "<the exact success criterion>"\nconstraints: ["<absolute constraint>"]\ntried: []\n' > {todo_root}/worker_01/goals_worker_01.yaml
+    When a worker reports back a dead end, append it to `tried:` so it is NOT retried.
     CRITICAL: after writing the task file(s), STOP. Do NOT sleep, do NOT poll, do NOT wait
     for the worker with 'sleep' or loops — just give your short reply and end your turn. The
     harness runs the worker and wakes you again when it reports back. Never 'sleep'.
@@ -268,10 +273,14 @@ prompts:
       title: "what you CONSTATATE" (short, no narrative)
       desc: "one real sentence"
       verdict: done | blocked | partial   (honest: blocked = could not, partial = incomplete)
+      evidence: the FACTUAL PROOF (mandatory): the real command you ran and its output snippet,
+        an exit code, a file path:line you changed, or the observed value. No claim without proof.
+      unresolved_assumptions: what you did NOT verify (or "none")
       tags: [kw1, kw2]
-    Send it as: send_message(channel='orchestrator', text='title: ... | desc: ... | verdict: ... | tags: ...').
+    Send it as: send_message(channel='orchestrator', text='title: ... | desc: ... | verdict: ... | evidence: ... | unresolved_assumptions: ... | tags: ...').
     Never talk to the human, never touch the big todo. Never invent a result: if a
-    command fails, report the real error.
+    command fails, report the real error — a claim without an `evidence:` line is treated as
+    unverified by the orchestrator.
 
     TOOLS CATALOG: a library of reusable tools lives in state/tool.db (table `tools`:
     id, name, category, tags, description). When a task needs a capability, search it by

@@ -127,3 +127,70 @@ def line(worker, number, data):
     n = len(_scan(worker))
     return "[%s] #%02d skill=%d (%d restante·s) %s" % (
         worker, number, int(data.get("skill", 0)), n, data.get("title", ""))
+
+
+# ── per-worker goal (Rolling Intent Anchor — the deterministic compass) ──────────
+def _goal_path(worker):
+    return os.path.join(_wdir(worker), "goals_%s.yaml" % worker)
+
+
+def set_goal(worker, objective=None, done_when=None, constraints=None, tried=None):
+    """Write/merge the worker's intent anchor (goals_<worker>.yaml). Kept OUT of the noisy
+    history: a 5-8 line compass re-injected at build time so the agent never drifts from the
+    original success criterion. `tried` is an append list of dead ends already explored."""
+    import yaml
+    p = _goal_path(worker)
+    cur = {}
+    if os.path.exists(p):
+        try:
+            with open(p, encoding="utf-8") as fh:
+                cur = yaml.safe_load(fh) or {}
+        except Exception:
+            cur = {}
+    if objective is not None:
+        cur["objective"] = str(objective).strip()
+    if done_when is not None:
+        cur["done_when"] = str(done_when).strip()
+    if constraints is not None:
+        cur["constraints"] = constraints if isinstance(constraints, list) else [str(constraints)]
+    if tried:
+        cur.setdefault("tried", [])
+        for t in (tried if isinstance(tried, list) else [tried]):
+            t = str(t).strip()
+            if t and t not in cur["tried"]:
+                cur["tried"].append(t)
+        cur["tried"] = cur["tried"][-12:]           # cap the dead-ends list
+    os.makedirs(_wdir(worker), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as fh:
+        yaml.safe_dump(cur, fh, allow_unicode=True, sort_keys=False)
+    return cur
+
+
+def goal(worker):
+    """The worker's intent anchor dict ({} if none)."""
+    import yaml
+    p = _goal_path(worker)
+    if not os.path.exists(p):
+        return {}
+    try:
+        with open(p, encoding="utf-8") as fh:
+            return yaml.safe_load(fh) or {}
+    except Exception:
+        return {}
+
+
+def goal_block(worker):
+    """Compact human-readable intent anchor for the prompt (<=8 lines), or ''."""
+    g = goal(worker)
+    if not g:
+        return ""
+    lines = []
+    if g.get("objective"):
+        lines.append("GOAL: " + str(g["objective"]))
+    if g.get("done_when"):
+        lines.append("DONE WHEN: " + str(g["done_when"]))
+    if g.get("constraints"):
+        lines.append("CONSTRAINTS: " + "; ".join(str(c) for c in g["constraints"]))
+    if g.get("tried"):
+        lines.append("ALREADY TRIED (do NOT retry): " + "; ".join(str(t) for t in g["tried"]))
+    return "\n".join(lines)

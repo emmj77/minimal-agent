@@ -270,10 +270,17 @@ class Agent:
 
         if channel == "orchestrator":
             self.sent_to_orchestrator = True
-            BUS.send("orchestrator", self.name, text)
+            # Proof-carrying handoff: annotate the worker's report with a deterministic trust tag
+            # so the orchestrator knows whether to re-verify or can build on it directly.
+            outbound = text
+            if self.name != "orchestrator":
+                tag = stats.verify_report(text)
+                if tag:
+                    outbound = tag + " " + text
+            BUS.send("orchestrator", self.name, outbound)
             stats.worker_done(self.name, text)
             if self.name != "orchestrator":     # surface worker -> orchestrator in the UI
-                ui.add_message(self.name, text, kind="worker_report")
+                ui.add_message(self.name, outbound, kind="worker_report")
             return {"status": "ok", "result": "reported to orchestrator"}
 
         # worker_XX (or anything else) -> that channel's inbox

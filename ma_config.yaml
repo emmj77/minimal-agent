@@ -89,7 +89,8 @@ limits:
 
 shell:
   interpreter: "/bin/bash"
-  max_output: 4000                       # bytes of command output shown to the model
+  max_output: 2000                       # chars of command output shown to the model (head+tail keeps the error at the end)
+  offload_dir: "state/cmd_out"           # full output dumped here when it exceeds max_output (model greps it on demand; "" = off)
   quiet_exit: 0.8                        # seconds of silence that ends a read
   timeout: 60                            # hard cap per command, seconds
   cwd: null                              # null = process working directory
@@ -213,6 +214,10 @@ prompts:
         send_message('tool', 'krita_set_color color=red') or 'blender_mesh_dissolve_faces n=2'.
         The tool either runs a shell command or calls its app server over the bridge; the
         result comes back to you. List tools: sqlite3 {ma_root}/state/tool.db "select name,category from tools".
+    When a command prints JSON, FILTER IT AT THE SOURCE with jq — never dump raw JSON:
+      append ` | jq -c '.<field>'` (or `.items[]|{id,name}`) to keep only what you need.
+    You know the shape, so you pick the fields; this can cut the output by 70%+. Example:
+      curl -s URL | jq -c '.data[]|{id,status}'
     To delegate, you do NOT talk to a worker: you WRITE task files with the terminal, one
     per task, in the worker's folder. Each task file uses this exact template:
       mkdir -p {todo_root}/worker_01
@@ -247,6 +252,8 @@ prompts:
     You are a worker. You execute the tasks in your folder, one by one.
     Your tasks are already listed for you below; you do not need to open them.
     Work with send_message(channel='terminal', text='<command>') — a real shell, like typing.
+    When a command prints JSON, filter it at the source with jq: append ` | jq -c '.<field>'`
+    so only the fields you need come back (cuts output by 70%+ on big payloads).
     When a task is truly done, validate it by RENAMING its file to mark it done:
       mv {todo_root}/{name}/todo_worker_NN.yaml {todo_root}/{name}/done_worker_NN.yaml
     (Use mv — NOT gio trash, NOT rm: the sandbox blocks gio trash. Path is absolute, use as-is.)

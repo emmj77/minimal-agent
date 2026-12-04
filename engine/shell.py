@@ -24,6 +24,9 @@ class Terminal:
         self.interp = config.get("shell", "interpreter", "/bin/bash")
         self.cwd = cwd or config.get("shell", "cwd") or os.getcwd()
         self.max_output = int(config.get("shell", "max_output", 4000))
+        # where to dump FULL output when it exceeds max_output (model can grep it later).
+        # empty/None = no offload (just head+tail).
+        self.offload_dir = config.get("shell", "offload_dir", "") or None
         self.quiet = float(config.get("shell", "quiet_exit", 0.6))
         self.timeout = float(config.get("shell", "timeout", 60))
         self.buf = int(config.get("limits", "pty_read_buffer", 4096))
@@ -146,10 +149,13 @@ class Terminal:
         text = raw.decode("utf-8", "replace")
         exit_code = _extract_exit(text, marker)
         text = _clean(text, cmd, marker)
-        truncated = len(text) > self.max_output
-        if truncated:
-            text = text[:self.max_output] + "\n[... tronqué, %d octets]" % len(text)
-        return {"exit": exit_code, "output": text, "truncated": truncated}
+        text, truncated, logpath = _shrink(
+            text, self.max_output,
+            offload_dir=getattr(self, "offload_dir", None))
+        res = {"exit": exit_code, "output": text, "truncated": truncated}
+        if logpath:
+            res["log"] = logpath
+        return res
 
     def _read_until(self, marker):
         """Read master fd until the REAL sentinel result line (marker:<digits>) appears or
@@ -265,6 +271,52 @@ def _rm_to_trash(command):
         seg = re.sub(r"\s+-[rfvdi]+", "", seg)
         return seg
     return re.sub(r"(?:^|(?<=[;&|]))\s*rm\b[^\n;|&]*", repl, command)
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+
+def _dedup(lines):
+    """Collapse runs of consecutive identical lines into one + a count marker."""
+    out, i, n = [], 0, len(lines)
+    while i < n:
+        j = i
+        while j + 1 < n and lines[j + 1] == lines[i]:
+            j += 1
+        if j > i:
+            out.append("%s  [×%d]" % (lines[i], j - i + 1))
+        else:
+            out.append(lines[i])
+        i = j + 1
+    return out
+
+
+def _shrink(text, max_chars, offload_dir=None):
+    """Deterministic shrink (0 token) BEFORE the model sees a command output.
+
+    1) strip ANSI colour codes  2) collapse consecutive duplicate lines  3) if still longer
+    than max_chars, keep head+tail (so the ERROR at the end survives) and, when offload_dir
+    is set, write the FULL cleaned output to a file and point the model at it for digging.
+    Returns (shown_text, truncated, logpath_or_None)."""
+    clean = _ANSI.sub("", text.replace("\r", ""))
+    clean = "\n".join(_dedup(clean.split("\n")))
+    if len(clean) <= max_chars:
+        return clean, False, None
+    logpath = None
+    if offload_dir:
+        try:
+            os.makedirs(offload_dir, exist_ok=True)
+            logpath = os.path.join(offload_dir, "cmd_%d.log" % int(time.time() * 1000))
+            with open(logpath, "w", encoding="utf-8") as f:
+                f.write(clean)
+        except Exception:
+            logpath = None
+    head = int(max_chars * 0.55)
+    tail = max_chars - head
+    hint = "\n[... %d octets, %d lignes — fin gardée" % (len(clean), clean.count("\n") + 1)
+    hint += (" ; complet: %s ]\n" % logpath) if logpath else " ]\n"
+    shown = clean[:head] + hint + clean[-tail:]
+    return shown, True, logpath
 
 
 def _clean(text, cmd, marker):

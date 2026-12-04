@@ -32,3 +32,4 @@ android/app/*.apk
 # Signing key (JAMAIS dans git : secret)
 android/keystore.properties
 android/keystore/
+state/cmd_out/

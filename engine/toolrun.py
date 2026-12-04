@@ -137,6 +137,14 @@ def toolrun(name, args=None, cwd=None):
             return {"ok": False, "result": "", "why": refusal}
         env = dict(os.environ)
         env.setdefault("MA_ROOT", config.root())
+        # expose les tokens outils (.env) à toute commande : git clone / hf download / curl GitHub
+        for env_name, secret_name in (("HF_TOKEN", "hf_token"),
+                                      ("HUGGING_FACE_HUB_TOKEN", "hf_token"),
+                                      ("GITHUB_TOKEN", "github_token"),
+                                      ("GH_TOKEN", "github_token")):
+            val = config.secret(secret_name)
+            if val and not env.get(env_name):
+                env[env_name] = val
         # many tools call $(msg KEY ...) for their error strings -> provide the shim
         # (reads assets/texts.tsv) so they work without any LA dependency.
         if "$(msg " in script or "msg_has " in script:

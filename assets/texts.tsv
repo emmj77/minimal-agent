@@ -1,0 +1,1270 @@
+absolute_path_not_accepted	refused: an absolute path is not accepted (%s)
+accelerator_true_false	refused: no_accelerator must be true or false
+accept_eula_true_false	refused: accept_eula must be true or false
+action_unknown	refused: unknown action ($A)
+active_layer	active layer: %s
+active_manifest_missing	refused: the manifest of the active skill is missing ($S)
+active_project_name_given	refused: no active project and no name given; project_view reads one precise project (project_list lists them)
+active_skill_missing	refused: the active skill is missing ($K)
+active_skill_pointer_could	refused: the active skill pointer could not be written (%s)
+active_skill_pointer_symlink	refused: the active skill pointer is a symlink (%s); a state file is never a symlink
+add_tool_wants_tool	refused: add_tool wants a tool name
+address_missing_host	refused: the address carries no readable host
+address_url_required	refused: an address (url) is required
+affected_compare_true_false	refused: affected_compare must be true or false
+affected_true_false	refused: affected must be true or false
+agent_absent	aucun agent nommé
+agent_bad_name	refused: malformed recipient ($D); letters, digits, dash and underscore
+agent_cannot_message_itself	refused: $N does not write to itself (law 2019)
+config_body_missing	refusé : le maître est illisible
+agent_declared_under_agents	refused: no agent is declared under agents: names: (beyond the main one)
+agent_not_declared	refused: $D is not a declared agent; the names are: $NAMES
+all_activity_true_false	refused: all_activity must be true or false
+all_true_false	refused: all must be true or false
+allow_dirty_build_true	refused: allow_dirty_build must be true or false
+allow_dirty_true_false	refused: allow_dirty must be true or false
+allow_install_true_false	refused: allow_install must be true or false
+already_down	already down: %s does not exist (nothing to do)
+already_installed	already installed: %s %s (nothing to do)
+already_up	already up: %s %s (nothing to do)
+anima_backdrop_kra	refused: the backdrop animation wants a .kra (%s)
+another_section_moved_nothing	refused: another section moved; nothing is written (%s)
+api_key_missing	refused: no API key (OLLAMA_API_KEY); the API service cannot be called
+api_no_answer	refused: the API did not answer ($API)
+api_rendered_nothing	refused: the API rendered nothing (%s)
+applications_set_to	         What is set in ~/Applications: %s
+approval_cleared	request erased: the human refused
+approval_gated	refused: the action "%s" asks for no approval (its tool carries no RULES approval: whole|write) : there is nothing to sign
+approval_green	green light : %s -- %s s left, and it serves only once
+approval_green_none	green light : none
+approval_law	refused: a request is written when the loop refuses an action ; one does not sign an act one has not seen
+approval_no_green	green light : none
+approval_no_skill	skill    : no active skill -- APPROVAL: false
+approval_none	refused: no request for "%s"
+approval_request	request  : %s (%s s ago)
+approval_request_none	request  : none
+approval_required_add_tool	approval required: add the tool %s (id %s, %s) to the table, and set its body
+approval_required_remove_line	approval required: remove the line id %s (%s) from the table
+approval_required_tool_id	approval required: %s the tool %s (id %s); the line %s of %s goes from %s to %s
+approval_skill	skill    : %s -- APPROVAL: %s
+approval_skill_none	skill    : no active skill -- APPROVAL: false
+approval_waiting	refused: the pending request is: %s
+approval_window	window  : %s s (approval.window)
+approval_word	refused: the action must be one word (e.g. add_tool), not "%s"
+approval_written	green light written: %s -- valid %s s, only once
+aptget_missing	refused: apt-get is missing from the machine
+arg_enum	la valeur de '%s' n'est pas dans la liste
+arg_required	l'argument '%s' est requis
+arg_type	la valeur de '%s' n'a pas le type %s
+arg_unknown	l'argument '%s' n'existe pas pour %s
+args_none	ARGS: none (this command reads nothing)
+args_values	ARGS: %s value(s), IN THIS ORDER
+argument_name_malformed	refused: argument name malformed (%s)
+argument_required	refused: %s is required by %s
+asset_builder_found_b	refused: asset-builder not found ($B)
+asset_name_invalid	refused: invalid asset name ($A)
+asset_path_wants_space	refused: asset_path wants space separated values
+audio_conversion_failed_path	refused: the audio conversion failed (%s)
+audio_file_not_found	refused: the audio file is not found (%s)
+audio_format_not_allowed	refused: audio format outside flac, mp3, ogg, wav, webm, mp4 (%s)
+axis_outside_list	refused: axis outside the list (x | y | z)
+az_number_a3	refused: az must be a number ($A3)
+backdrop_no_image	refused: the backdrop is done and the machine renders no image
+backdrop_not_down	refused: the backdrop did not come down
+backdrop_resize_failed	refused: the backdrop could not be brought back to %sx%s
+backdrop_summary	backdrop: %s (%s bytes, rendered %sx%s then brought back)
+backdrop_text_missing	refused: the backdrop text is missing on the standard input
+backdrop_timeout	refused: the backdrop did not come in 1800 s (prompt %s)
+backdrop_write_failed	refused: the backdrop is set but %s could not be written
+backdrop_written_in	backdrop written INSIDE layer %s (so under the colour and the ink): %s (%s bytes)
+bad_boolean	refused: %s must be true or false
+bad_boolean_in	refused: %s must be true or false (%s)
+bad_interface	refused: "$IFACE" is not an interface name (letters, digits, - and _)
+bad_op_grow	refused: the op must be grow, shrink, border, invert or none (%s)
+bad_op_visibility	refused: the op must be visibility, opacity or rename (%s)
+big_model_absent	refused: the big model is not on the machine ($GD)
+big_model_binary_missing	refused: the big model is stopped and its binary is missing ($BIN)
+big_model_no_start	refused: the big model did not start in 120 s (the cards'' VRAM may be taken; the SMALL model stays available on the CPU)
+big_model_not_installed	refused: the big model is not on the machine (%s)
+big_model_stopped_and_missing	refused: the big model is stopped and its binary is not found (%s)
+big_todo_goal_empty	refused: empty goal; big_todo wants what the workstream must produce
+big_todo_name_empty	refused: empty name; big_todo wants the workstream name
+binary_missing	refused: %s is missing from the machine
+binary_missing_bin	refused: llama-server is missing or not executable (%s)
+blank_message	refused: a blank message is not written
+blank_message_not_written	refused: a blank message is not written
+blender_bin	refused: the blender binary is missing (not in PATH, not in ~/Applications/blender-5.2.2-linux-x64)
+blender_fail	refused: the carrier failed (%s)
+blender_none	refused: no action to send (--op <operator>)
+blender_time	refused: the blender carrier did not answer within %s s
+board_absent	board: the panel is missing (%s)
+board_not_writable	refused: the board did not let itself be written (%s)
+board_not_written	refused: the board did not let itself be written ($CHAT)
+body	and the body, in %s:
+body_already_exists_add	refused: the body already exists (%s); add_tool does not overwrite it
+body_broken	le corps n'a pas rendu son code de retour : %s
+body_bytes_declared_bound	refused: the body is %s bytes; the declared bound is %s
+body_carries_tab_tool	refused: the body carries a tab; tool files are indented with spaces
+body_carries_table_line	refused: the body carries a table line (  - id: ); an entry does not go into a body
+body_could_not_be	refused: the body could not be read on the standard input
+body_example	body example: sed -n "/^COMMAND:/,/^ARGS:/p" %s
+body_found_line_will	no body found for %s: the line will leave alone
+body_missing_enabled_field	refused: the body has no enabled field (under RULES:); without it the engine doubts and cuts it
+body_missing_enabled_line	refused: the body %s has no enabled line; there is nothing to switch
+body_missing_tool_line	refused: the body has no %s line -- a tool body carries tool:, RULES:, DESCRIPTION:, COMMAND:
+body_moved_after_enabled	refused: the body moved after the enabled line; nothing is written
+body_moved_before_enabled	refused: the body moved before the enabled line; nothing is written
+body_not_configured	refused: the body could not be set (%s)
+body_not_written	refused: the body could not be written (%s)
+body_other_tool_p	refused: the body names the tool "%s", not "%s"
+body_too_big	refused: the body is $S bytes; the declared bound is $BODY_MAX
+body_will_go_project	the body %s will go to the project trash (work/trash/), it is not erased
+bound_calls	BOUND: %s/%s calls. answer (or ask) now.
+bound_duplicate	BOUND: %s already done, no effect. Another tool, or answer.
+bound_removed	BOUND: %s removed. answer now.
+bound_time	BOUND: %ss/%ss. answer (or ask) now.
+bound_tokens	BOUND: %s/%s tokens. answer (or ask) now.
+bwrap_missing	REFUSED: bubblewrap is not on this machine.
+call_line	CALL: engine %s <value1> <value2> ...   (an empty value between two quotes sets nothing)
+candidate_list_missing	refused: candidate list not found (%s)
+cap_range	refused: the cap must be between 1 and 20 (got %s)
+carrier_did_not_start	note: the carrier %s did not start; the ops will open their machine
+cascade_vcs_true_false	refused: cascade_vcs must be true or false
+character_not_allowed_in_file_name	refused: "%s" carries a character that does not fit in a file name
+character_not_allowed_in_name	refused: "%s" carries a character that does not fit in a package name
+character_not_allowed_in_path	refused: "%s" carries a character that does not fit in a path (letters, digits, / _ . + - only)
+check_true_false	refused: check must be true or false
+child_modules_true_false	refused: child_modules must be true or false
+child_modules_true_false_2	refused: no_child_modules must be true or false
+ci_true_false	refused: ci must be true or false
+clear_linked_unity_projects	refused: clear_linked_unity_projects must be true or false
+clear_true_false	refused: clear must be true or false
+close_editor_true_false	refused: close_editor must be true or false
+cloud_true_false	refused: cloud must be true or false
+cloud_true_false_2	refused: no_cloud must be true or false
+cm_true_false	refused: cm must be true or false
+cm_true_false_2	refused: no_cm must be true or false
+colour_format	refused: a colour is written #rrggbb (%s)
+colour_missing	refused: the colour is missing (%s)
+colour_shape	refused: color must be #rrggbb ($A3)
+colour_written_rrggbb	refused: a colour is written #rrggbb (%s)
+comfy_failed	refused: the machine failed: %s
+comfy_flat_refused	refused: the machine refused the flat colour upload
+comfy_graph_rejected	refused: the machine rejected the graph: %s
+comfy_no_answer	refused: the drawing machine (ComfyUI) does not answer on %s
+comfy_queue	reachable: yes; queue: %s running, %s waiting
+comfy_reachable_no	reachable: no; the ComfyUI service does not answer on $A
+comfy_service_down	refused: the ComfyUI service does not answer on $A
+comfy_service_no_answer	refused: the ComfyUI service does not answer on %s
+comfyui_silent	refused: ComfyUI does not answer on %s
+command_standard_input_could	refused: the COMMAND (standard input) could not be read
+command_wants_space_separated	refused: command wants space separated values
+conf_missing	refused: la_config carries no %s.%s -- the engine does not guess
+conf_unreadable	refused: $CONF is missing or unreadable (sudo -n); nothing to lift
+config_absent	le document maître est absent : %s
+config_field_empty	refused: %s is empty in la_config
+config_key_missing	la_config : %s is missing
+contact_sheet_failed	refused: the contact sheet could not be made
+continue_error_true_false	refused: continue_on_error must be true or false
+control_page_failed	refused: the control page could not be put together
+control_page_refused	refused: the machine refused the control page or the mask
+corpus_could_not_be	refused: the corpus could not be cleaned
+corpus_failed	refused: the corpus could not be cut
+corpus_report_p	corpus %s useful lines; %s set aside; %s right out of %s; learning %s ms; model %s bytes; %s
+corpus_too_short	refused: the corpus is too short ($N useful lines; under 40, a classifier only learns noise)
+corpus_too_short_useful	refused: the corpus is too short (%s useful lines; under 40, a classifier only learns noise)
+costume_sheet_missing	refused: the costume sheet is missing (%s)
+costume_upload_refused	refused: the machine refused the costume upload (%s)
+count_outside_range	refused: n outside 1..200 (got %s)
+count_range	refused: the count must be between 1 and 9 (got %s)
+coverage_true_false	refused: coverage must be true or false
+creation_impossible	refused: creation impossible (skills/$SLUG/)
+curl_missing_machine	refused: curl is missing from the machine
+custom_true_false	refused: custom must be true or false
+d_number_a4	refused: d must be a number ($A4)
+d_number_a5	refused: d must be a number ($A5)
+db_no_read	refused: the database returned no read
+ddgr_missing_d	refused: ddgr introuvable ($D)
+delete_remote_true_false	refused: delete_remote must be true or false
+dependencies_true_false	refused: no_dependencies must be true or false
+depth_already_agent_below	refused: the depth is already %s; an agent below never goes deeper than 1
+description_too_long_bytes	refused: description too long (%s bytes; the bound is 80)
+dir_malformed	refused: a malformed directory ($BAD); the shape is ''<path>/ : <ext> <ext>''
+dir_missing	refused: the directory is missing (%s)
+directory_cannot_be_created	refused: the directory cannot be created (%s)
+dirs_empty	refused: empty value; the dirs section wants at least one directory
+dirs_set	skills/$SLUG/skill.yaml: $NL directory(ies) set
+discard_changes_true_false	refused: discard_changes must be true or false
+doc_on_web	THE DOC OF SKILL %s LIVES ON THE WEB (named resource: %s):
+doc_outside_root	SKILL %s NAMES A DOC RESOURCE THAT IS NOT UNDER THE ROOT: %s
+doc_single_file	DOC %s OF SKILL %s (the only file of %s):
+docs_empty	the skill %s names NO doc resource (empty DOCS section): nothing to read.
+doctor_todo	le doctor complet viendra après les tools du tour
+document_has_no_topic	refused: the document names no topic for %s
+download_failed	refused: the download failed: %s
+downloaded_file_empty	refused: the downloaded file is empty
+drawing_missing	refused: the drawing is missing (%s)
+drawing_no_image	refused: the drawing is done and the machine renders no image
+drawing_timeout	refused: the drawing did not come in 600 s (prompt %s)
+drawings_to_colour	colouring %s drawing(s)
+dry_run_true_false	refused: dry_run must be true or false
+ear_resident_silent	refused: the resident ear does not answer (%s); nothing started
+editor_version_true_false	refused: editor_version must be true or false
+el_number_a4	refused: el must be a number ($A4)
+elevate_true_false	refused: no_elevate must be true or false
+empty_body_add_tool	refused: empty body; add_tool wants the full body FILE on the standard input (tool:, RULES:, ...)
+empty_description_add_tool	refused: empty description; add_tool wants a sentence on what the tool covers
+empty_goal_todo_wants	refused: empty goal; todo wants what the task must produce
+empty_message	refused: an empty message is not written (law 2019)
+empty_message_not_written	refused: an empty message is not written (law 2019)
+empty_missing_command	refused: empty or missing command
+empty_missing_prompt	refused: empty or missing prompt
+empty_name_todo_wants	refused: empty name; todo wants the plan name
+empty_or_missing_pattern	refused: empty or missing pattern
+empty_p	refused: %s is empty
+empty_points_todo_wants	refused: empty steps; todo wants the plan, one step per ;
+empty_prompt	refused: empty prompt
+empty_question	refused: empty question
+empty_section_write_spec	refused: empty section; write_spec wants at least one line
+empty_turn	un tour vide ne s'ouvre pas
+enabled_malformed_carries_true	refused: enabled of %s is malformed (%s); it carries true or false
+engine_absent	cet alias de moteur n'est pas déclaré dans le maître : %s
+engine_call_order	\ncall: engine <id> <arg1> <arg2> ... (in the order above)\n
+engine_key_absent	la clé du moteur manque : %s
+turn_token_cap	le tour a atteint son plafond de tokens (%s / %s) — il s'arrête pour ne pas vider le quota
+engine_no_choice	le moteur a répondu sans choix : %s
+engine_not_json	le moteur n'a pas rendu du JSON : %s
+engine_refused	le moteur a refusé : %s %s
+engine_silent	le moteur ne répond pas : %s
+entry_not_found_in_project	refused: %s not found (project_list gives the projects)
+error_empty	refused: empty value; the error section wants at least one line
+every_agent_is_busy	refused: the five are busy; no free seat, and an anonymous turn does not exist
+exchange_memory_table	refused: no exchange %s in the memory table
+exchange_session_body	refused: no exchange %s in the session body
+exit	au revoir
+expects_space_separated_numbers	refused: %s wants %s space separated numbers (%s)
+face_reference_missing	refused: the reference face is missing (%s)
+face_upload_refused	refused: the machine refused the face upload (%s)
+factor_range	refused: the factor must be between 1 and 4 (got: %s)
+fasttext_could_not_judge	refused: fasttext could not judge the lines set aside
+fasttext_missing	refused: fasttext is missing from the machine
+fasttext_no_judge	refused: fasttext could not judge the lines set aside
+fasttext_no_learn	refused: fasttext did not learn on the corpus ($?; is the corpus readable?)
+fasttext_no_relearn	refused: fasttext could not relearn on the whole corpus ($?)
+fetch_modules_true_false	refused: no_fetch_modules must be true or false
+ffmpeg_clean_failed	refused: ffmpeg could not clean the stroke
+ffmpeg_colour_under	refused: ffmpeg could not carve the colour under the stroke
+ffmpeg_flatten_failed	refused: ffmpeg could not flatten %s on the white backdrop
+ffmpeg_missing	refused: ffmpeg/ffprobe are missing from the machine
+ffmpeg_missing_backdrop	refused: ffmpeg is missing from the machine; I cannot set the white backdrop without it
+ffmpeg_missing_station	refused: ffmpeg is missing from the station
+ffmpeg_redraw_failed	refused: ffmpeg could not put the stroke back
+ffmpeg_resize_failed	refused: ffmpeg could not bring it back to %s
+ffmpeg_stroke_unreadable	refused: ffmpeg could not read the stroke
+field_wants_space_separated	refused: field wants space separated values
+file_absent	rien à lire ici : %s
+file_already_exists	refused: the file already exists (%s)
+file_line	file: %s
+file_missing	refused: the file is missing (%s)
+file_name_not_safe	refused: "%s" is not a file name (no /, no .., no leading -)
+file_outside_asset	refused: file must stay inside the asset ($A3)
+files_under	%s file(s) under %s
+filter_corpus_missing	refused: the filter corpus is missing (%s)
+filter_missing	REFUSED: no system-call filter in the master file (machine.free_terminal.deny).
+filter_untrained	refused: the filter has not learned yet ($M); run train_family_filter
+fix_true_false	refused: fix must be true or false
+flat_refused	refused: the machine refused the flat colour upload
+flat_size_unreadable	refused: I could not read the size of the flat colour (%s)
+flattener_empty	refused: the flattener rendered an empty file
+flattener_no_answer	refused: the flattener does not answer on %s
+flattener_refused	refused: the flattener failed (%s)
+floating_true_false	refused: floating must be true or false
+focus_true_false	refused: focus must be true or false
+follow_true_false	refused: follow must be true or false
+force_true_false	refused: force must be true or false
+free_text_missing	refused: the free text (the subject) is missing on the standard input
+full_true_false	refused: full must be true or false
+get_true_false	refused: get must be true or false
+git_lfs_true_false	refused: git_lfs must be true or false
+git_pull_failed	refused: git pull --ff-only failed (local commits? a conflict?)
+git_reset_failed	refused: git reset --hard %s failed
+git_token_stdin_true	refused: git_token_stdin must be true or false
+graph_rejected	refused: the machine rejected the graph: %s
+grouped_true_false	refused: grouped must be true or false
+h_number_a4	refused: h must be a number ($A4)
+h_number_a5	refused: h must be a number ($A5)
+head_chat_empty	the chat is empty
+head_machine_none	the machine says nothing
+head_no_agent	no worker runs right now
+head_workers_alone	no other worker runs alongside you
+head_workers_busy	%s other worker(s) run alongside you right now
+head_orchestrator_row	%s (orchestrator) — holds the turn
+head_worker_row	%s — worker %s
+head_worker_unnamed	a worker (no skill named)
+web_agent_orchestrator	orchestrator
+web_agent_worker	worker (its skill)
+session_plan_word	MODE PLAN — tu ne fais RIEN, tu ne lances aucun outil. Tu reformules ce que l'humain vient de demander pour qu'il le valide. Reponds avec le mot ask, dans ce format exact sur plusieurs lignes : COMPRIS: <ce que tu as compris en une phrase> A: <premiere etape que tu proposes> B: <deuxieme etape> C: <troisieme etape, et ainsi de suite> SUPPOSE: <ce que tu supposes, ce que tu ne feras pas>
+session_plan_done	plan de session propose (%s etapes) — valide ou corrige
+session_go_done	plan de session valide — le travail peut commencer
+session_plan_none	aucun plan de session en attente
+session_mode_on	mode plan activé — dis-moi ce que tu veux faire, je te propose A/B/C avant d'agir
+session_mode_off	mode plan désactivé — je reprends le mode normal
+session_mode_on_words	mets|met|passe|active|mode
+session_mode_off_words	sors|quitte|désactive|desactive|arrête|arrete|coupe
+session_mode_subject	mode plan
+head_no_summary	no summary yet
+head_note_empty	the note is empty
+head_no_write	no writable folder : report this as a blocker, do not write outside
+head_plan_empty	the skill is armed but its todo is empty
+head_project_none	no project loaded : every skill is reachable
+head_project_on	projet %s — racine : %s (lis ses specs et son état avec read_file sur le chemin absolu)
+head_project_plan	projet %s — racine : %s — le grand plan est ouvert : reprends-le, et ne relis une spec que si une étape le demande
+head_big_empty	the project is loaded but carries no big todo yet — open one with big_todo
+head_big_closed	aucune étape ouverte : lis le plan entier avec big_todo avant d'en rouvrir une
+head_servers_none	aucun serveur ne répond
+bigtodo_write_word	Aucun plan pour le projet %s. Écris-le maintenant — big_todo(name=<projet>, goal=<but du chantier>, points=<étapes séparées par ;>). La première étape s'ouvre en in_progress toute seule. Puis reply en une phrase.
+bigtodo_update_word	Le plan du projet %s est ouvert. Étape courante finie → update_big_todo(status=completed), la suivante s'ouvre seule ; pas finie → status=in_progress. Puis reply.
+worker_write_now_word	STOP. La mesure est terminée : tu as déjà les données dans les résultats ci-dessus. N'appelle plus aucun outil de mesure (pas de shell_run, list_dir, read_file). Appelle write_file MAINTENANT avec le contenu COMPLET du fichier demandé, au chemin indiqué dans la mission. Écris le fichier, puis update_todo, puis report.
+worker_empty_retry_word	Tu n'as appelé AUCUN outil et tu n'as rien écrit. Réponds maintenant en appelant un outil : write_file avec le contenu complet du fichier demandé. Pas de réflexion, un appel d'outil.
+head_skill_none	no skill loaded : no skill is active
+head_skill_tools	%d tools in its palette
+head_skill_on	skill %s
+head_table_moved_nothing	refused: the head of the table moved; nothing is written
+head_tools_empty	the head carries no tool
+headless_true_false	refused: headless must be true or false
+history_path_required	refused: the history path is required
+host_name_invalid	refused: "%s" is not a host name
+https_address_required	refused: "%s" is not an https address (nor http, ftp, file://)
+https_required	refused: http is not accepted (the file would cross in the clear); give an https address
+human_skill_readonly	refused: a human skill is read-only; it does not carry the template_file mark (source: $MARK)
+id_already_table_list	refused: the id %s is already in the table (list_tools to see the taken ids)
+id_not_table_list	refused: the id %s is not in the table (%s) -- list_tools <pattern> says what is taken
+id_outside_sections	refused: the id $ID enters no section (101 SUMMARY, 200 SKILL_TOOL_SET, 300 DOCS, 400 PLAN, 600 ERROR, 1000)
+image_fetch_failed	refused: fetching the image failed ($D)
+image_has_no_flat_colour	refused: %s gives no flat colour
+image_has_no_flat_colour_2	refused: %s gives no flat colour
+image_missing	refused: the image is missing (%s)
+image_missing_path	refused: the image is missing ({{path}})
+image_not_downloaded	refused: the image did not come down (%s)
+image_not_written	refused: the image was not written (%s)
+image_set_on_layer	layer %s: image set (%s x %s)
+image_type_not_read	refused: this image type is not read ({{path}}); png, jpg, webp, tif, bmp or pnm
+image_type_unread	refused: this image type is not read ({{path}}); png, jpg, webp, gif or bmp
+image_unreadable	refused: the image could not be read ($F)
+include_subtasks_true_false	refused: include_subtasks must be true or false
+indra_missing_machine	refused: indra ocr is missing from the machine
+initial_commit_true_false	refused: no_initial_commit must be true or false
+install_editor_true_false	refused: install_editor must be true or false
+install_failed	refused: installing %s failed: %s
+install_tool_wants_shell	refused: install_tool wants the shell COMMAND of the tool on the standard input
+installed	installed: %s %s; %s package(s) set by apt
+installed_true_false	refused: installed must be true or false
+ip_missing	refused: ip is missing from the machine (iproute2)
+journal_absent	l'agent %s n'a pas de todo ouvert
+journal_already_open	un todo est déjà ouvert pour %s
+journal_done	le todo de l'agent %s est fini
+jpg_no_alpha	refused: a jpg has no transparency; ask for png or a white backdrop
+jq_missing	refused: jq is missing from the machine
+json_args	refused: arguments unreadable
+json_broken	ce n'est pas du JSON : %s
+yaml_broken	ce n'est pas du YAML : %s
+json_shape	refused: your call is not a {g, a} object in valid JSON. g is the tool NUMBER, a is the list of its arguments. Check the quotes and call again.
+keep_embedded_packages_true	refused: keep_embedded_packages must be true or false
+keep_project_settings_true	refused: keep_project_settings must be true or false
+kept_return_answers_demand	refused: no kept return answers that demand (%s)
+key_absent	clé absente du document : %s
+kra_carries_layers	   (the .kra carries %s layers)
+kra_file_unreadable	refused: the .kra file %s cannot be read
+kra_has_no_merged_image	refused: %s gives no flat colour (no mergedimage.png)
+kra_no_merged	refused: this .kra carries no flat image (mergedimage.png): %s
+kra_required	refused: a .kra is required (%s)
+krita_cannot_open	refused: Krita does not open that (%s)
+krita_cannot_open_p	refused: %s does not open in Krita
+krita_down	refused: Krita does not answer on %s (the kritamcp plugin opens with Krita)
+krita_layer_not_set	refused: Krita could not set the layer %s
+krita_layer_unrendered	refused: Krita could not render the layer %s
+krita_layer_write_refused	refused: Krita could not write into layer "%s" (the layer must exist: the plugin cannot reorder)
+krita_no_answer	refused: the Krita machine does not answer on %s
+krita_no_answer_hint	refused: the Krita machine does not answer on %s (the kritamcp plugin opens with Krita running)
+krita_no_answer_ink	refused: the Krita machine does not answer on %s (it renders the ink layer and takes the flat colour back)
+krita_noport	refused: Krita has no coordinates (krita: host, port in la_config)
+krita_plugin_hint	refused: the Krita machine does not answer on %s (the kritamcp plugin opens with Krita)
+la_app_answers	  the app port answers (%s)
+la_app_silent	  the app port (:%s) is silent: I restart the page
+la_board_trace	  should it ever fall, its trace is in %s
+la_board_window	  the board opens in its window, %s x %s (Ctrl-C inside to close it)
+la_cli_absent	la: the cli is missing (%s)
+la_config_empty_table	refused: LA_CONFIG is empty; the table is unknown
+la_no_kitty	  kitty is missing: the board stays here, in one pass
+la_no_systemctl	  systemctl is missing: the residents are not touched
+la_no_terminal	la: no terminal (pipe) - one turn: la --say "..." ; the panel: la --board
+la_opening	LA - opening
+la_page_silent	la: the page does not answer on %s (journalctl --user -u la-dash -n 20)
+la_panel_absent	la: the panel is missing (%s)
+la_resident_stuck	  WARNING: a resident does not start; the panel will say which one
+la_residents_already	  the residents were already running
+la_residents_count	  residents running: %s out of 3
+la_say_needs_text	la: --say wants a text
+la_unknown_option	la: I do not know %s (--say, --board, --app, --once, update)
+landrun_not_found	refused: landrun not found (%s)
+language_model_missing	refused: the language model is missing from the machine ($MODEL)
+language_model_missing_machine	refused: the language model is missing from the machine (%s)
+last_fifteen	the last fifteen:
+law_already_one_nothing	refused: the law %s is ALREADY that one; nothing to update
+law_law_goes_past	refused: the law $LAW goes past $CH bytes
+law_not_found	refused: the law %s does not exist in the canon (%s); it is write_spec that writes it for the first time
+law_set	%s: law %s set (%s bytes)
+law_updated	%s: law %s updated (%s bytes)
+layer	layer: %s
+layer_absent	refused: this layer does not exist (%s); the machine has: %s
+layer_count	(%s layer(s))
+layer_empty	refused: the layer %s is empty
+layer_exported	layer %s exported: %s (%s, %s bytes)
+layer_exported_bytes	layer %s exported: %s (%s, %s bytes)
+layer_gave_nothing	refused: the layer %s gave nothing (%s is empty)
+layer_gave_nothing_empty	refused: the layer %s gave nothing (%s is empty)
+layer_image_set_x	layer %s: image set (%s x %s)
+layer_label	layer: %s
+layer_name_required	refused: a layer name is required
+layer_not_found	refused: this layer does not exist (%s); the machine has: %s
+layer_render_failed	refused: the machine could not render the layer %s
+layer_s	  (%s layer(s))
+layer_unknown	refused: no layer "%s" (it has: %s)
+layer_unknown_drawing	refused: this drawing carries no layer "%s" (it has: %s)
+layer_unreadable	refused: the machine rendered an unreadable layer
+layer_unrendered	refused: the machine could not render the layer %s
+layer_write_failed	refused: the layer is set but %s could not be written
+layer_written	layer %s written into %s (%s bytes)
+lfs_true_false	refused: no_lfs must be true or false
+lightpanda_not_found	refused: lightpanda not found (%s)
+line_before_writing	what would be written -- the line, in %s:
+line_bytes_declared_bound	refused: the line is %s bytes; the declared bound is %s
+line_came_back	refused: the line %s came back (%s)
+line_carries_manager_we	refused: the line %s (%s) carries a MANAGER; we do not cut our own hand. This removal is refused in the name
+line_carries_tool_not	refused: the line %s carries the tool %s, not %s
+line_could_not_be	refused: the line could not be built
+line_goes_past_bytes	refused: a line goes past %s bytes (line %s); nothing is written
+line_id_required	refused: the id is missing or malformed (${LINE_ID:-nothing}); a line is written by its id
+line_not_built	refused: the line could not be built
+line_over_bound	refused: the line is $NB bytes; the declared bound is $LINE_MAX
+line_over_bound_detail	refused: the line %s goes past %s bytes (%s)
+line_over_bound_undo	refused: the line $FL goes past $CH bytes (LC_ALL=C); what had just been written is removed
+line_s_leave_table	%s line(s) leave the table; no other moves:
+line_set	skills/$SLUG/skill.yaml: line %s set (%s bytes)
+line_stayed_mount	refused: the line %s stayed in the mount
+line_tags_over_bound	refused: the tags line goes past %s bytes (%s)
+line_too_long	refused: the line $FL goes past $CH bytes (LC_ALL=C); nothing is written
+line_unreadable_carries_tool	refused: the line %s is unreadable: it carries no tool field
+list_modules_true_false	refused: list_modules must be true or false
+list_profiles_true_false	refused: list_profiles must be true or false
+list_targets_true_false	refused: list_targets must be true or false
+list_true_false	refused: list must be true or false
+llamacpp_unreachable	reachable: no; the llama.cpp service does not answer on $A (is it started?)
+local_model_no_text	refused: the local model rendered no text
+local_model_unreachable	refused: the local model is unreachable (127.0.0.1:$LP)
+local_service_http	refused: the local service rendered HTTP $K
+local_service_http_error	refused: the local service rendered HTTP %s
+local_true_false	refused: local must be true or false
+loop_missing	refused: the loop is missing (%s)
+lts_true_false	refused: lts must be true or false
+machine_announces	what it announces: %s
+machine_answer	what it said: %s
+machine_bin_absent	le binaire de la machine est absent : %s
+machine_failed	refused: the machine failed: %s
+machine_no_image	refused: the machine finished and renders no image
+machine_output	the machine: %s
+machine_says_written	refused: the machine says it wrote, but %s is empty
+machine_says_wrote_but	refused: the machine says it wrote, but %s is empty
+malformed_approval_whole_write	refused: malformed approval (%s); whole, write, or nothing
+malformed_confirm_a2	refused: malformed confirm ($A2)
+malformed_family_read_write	refused: malformed family (%s); READ, WRITE, MANAGE or REPLY
+malformed_id2_a3	refused: malformed id2 ($A3)
+malformed_id_a2	refused: malformed id ($A2)
+malformed_id_id_number	refused: malformed id (%s); an id is a number, digits only
+malformed_law_law_law	refused: malformed law ($LAW); a law is a number
+malformed_line_shape_id	refused: a malformed line (%s); the shape is ''<id>: <text>''
+malformed_mat_a2	refused: malformed mat ($A2)
+malformed_name2_a2	refused: malformed name2 ($A2)
+malformed_name_a1	refused: malformed name ($A1)
+malformed_section_section_spec	refused: malformed section (%s); a section is a spec id
+manual_true_false	refused: manual must be true or false
+mask_absent	refused: missing mask
+mask_ink_only	   the mask: $ENC alone (${L}x${H})
+mask_missing	refused: the mask is missing (%s)
+mask_must_be_png	refused: the mask must be a PNG (%s)
+mask_not_found	refused: mask not found ($M)
+mask_single_layer	the mask: layer %s alone (%sx%s)
+memory_database_missing_m	refused: the memory database is missing ($M)
+merge_true_false	refused: merge must be true or false
+mesh_found_i	refused: mesh not found ($I)
+mesh_missing	refused: missing mesh
+message_written_id_bytes	message written to %s (id %s): %s bytes
+metal_number_a5	refused: metal must be a number ($A5)
+mkdir_wants_path	refused: mkdir wants a path
+modified_true_false	refused: modified must be true or false
+modules_true_false	refused: no_modules must be true or false
+more_in_family	--|%d more in %s -- ask by meaning (q=) rather than reading everything
+mount_wrote_nothing	refused: the mount wrote nothing
+n_integer_a3	refused: n must be an integer ($A3)
+name_already_taken	refused: %s already exists here; give another name (we never overwrite a file between)
+name_malformed	refused: malformed name (${NAME:-absent}); it gives no usable slug
+name_no_slug	refused: malformed name (${NAME:-absent}); it gives no usable slug
+name_not_among_the_five	refused: "$WANT" is not one of the five -- the declared names are: $FIVE
+new_layer_failed	refused: the machine could not set the new layer
+new_name_required	refused: the new name is required
+no_active_skill	refused: no active skill (skills/.active is empty)
+no_agent_names_in_config	refused: la_config declares no name (agents: names)
+no_drawing_coloured	refused: no drawing could be coloured
+no_image_from_kra	refused: %s gives no image (a .kra without mergedimage.png?)
+no_image_produced	refused: no image produced (prompt_id $ID)
+no_kra_in	refused: no .kra in %s
+no_kra_under	refused: no .kra under %s
+no_open_plan	NO OPEN PLAN: second.sh is missing, and the plan layer is empty.
+no_project	no project: $D is missing
+no_project_loaded	refused: no project loaded (projects/.active): the unity command requires a project
+no_return_kept_yet	refused: no return has been kept yet (%s)
+no_skill_to_show	refused: no skill to show (${PNAME:+the project $PNAME opens no skill under }$SK)
+no_such_tag	refused: no tag %s (no update was applied)
+no_temp_space_left	refused: no temporary space
+no_tool_for_this_turn	refused: the turn scope renders no tool
+no_tool_in_that_family	--|no tool in the family %s
+not_a_number	refused: %s is not a number (%s)
+not_a_png	refused: the bytes fetched are not a PNG ($D)
+not_installed_on_this_machine	refused: %s is not installed on this machine
+note_embedder_mute_port	note: the embedder is mute on port %s; word search only
+nothing_to_judge	refused: there is no request to judge
+nothing_to_read	refused: there is no text to read
+nothing_to_say	refused: nothing to say; the text comes on the standard input
+nothing_written	refused: nothing was written (%s)
+nothing_written_before_approval	nothing is written before your approval
+number_pixels_required	refused: a number of pixels is required (%s)
+op_must_be_grow	refused: the op must be grow, shrink, border, invert or none (%s)
+op_must_be_visibility	refused: the op must be visibility, opacity or rename (%s)
+opacity_wants_number_0	refused: opacity wants a number from 0 to 1 (%s)
+open_true_false	refused: open must be true or false
+opened_gave_hand_back	opened: %s; it gave the hand back at once
+order_not_written_from_here	un ordre ne s'écrit pas d'ici : %s
+other_byte_moves_nothing	no other byte moves; nothing is written before your approval
+ours_true_false	refused: ours must be true or false
+overwrite_true_false	refused: overwrite must be true or false
+package_absent	refused: $P is not installed on this machine
+package_bad_char	refused: "$P" carries a character that does not fit in a package name
+package_bad_name	refused: "$P" is not a package name
+package_name_exact	refused: "$P" is not the exact name of a package (the repository answers "${C:-nothing}")
+package_name_invalid	refused: "%s" is not a package name
+package_name_shape	refused: "$P" is not a package name (it starts with - or . , or carries ..)
+package_remove_must_be	refused: the package to remove must be named
+package_required	refused: the package must be named
+package_still_there	refused: $P is still installed after the removal (nothing moved)
+package_unknown_repo	refused: the machine repository knows no package "$P"
+page_chat_empty	il manque le destinataire ou le message
+page_door_silent	la porte %s ne répond pas : la fenêtre ne s ouvre pas
+page_resized_to_work	page %sx%s becomes %sx%s; the character is kept, the backdrop is built around
+page_say_empty	la saybar est vide
+parent_directories_cannot_be	refused: the parent directories of %s cannot be created
+path_exists_not_directory	refused: this path exists and is not a directory (%s)
+path_missing_var	refused: the path is missing ($P)
+path_outside	le chemin sort de la racine : %s
+path_wants_space_separated	refused: path wants space separated values
+paths_absolute	refused: a paths entry is ABSOLUTE ($P)
+paths_backslash	refused: a paths entry carries a backslash ($P)
+paths_dollar	refused: a paths entry carries a dollar ($P)
+paths_goes_up	refused: a paths entry goes up ($P)
+paths_quote	refused: a paths entry carries a quote ($P)
+paths_set	skills/$SLUG/skill.yaml: paths set (root=$ROT work=$WOK specs=$SPK)
+paths_three_lines	refused: paths wants three lines: root: ... work: ... specs: ...
+paths_wants_space_separated	refused: paths wants space separated values
+personal_true_false	refused: personal must be true or false
+pid_in_own_chain	refused: the pid %s is in my own chain (myself at %s, or one of my ancestors); the agent never cuts itself
+pid_malformed	refused: malformed pid (%s); a pid is a number, digits only
+pid_not_found	refused: the pid %s does not exist; there is no process to kill
+pid_one_refused	refused: pid 1; killing it stops the machine
+pid_required	refused: empty pid; kill_proc kills BY PID, never by pattern, and a pid is required
+pid_still_alive	refused: the pid %s is still alive after the signal %s
+pid_zero_refused	refused: pid 0; kill_proc never reaches the process group, and 0 is not a pid
+pipeline_true_false	refused: pipeline must be true or false
+pixel_count_required	refused: a number of pixels is required (%s)
+plan_done	skill plan FINISHED: skill %s unloaded (load_skill to restart)
+plan_empty	refused: empty value; the plan section wants at least one line
+plan_open_active_skill	refused: a plan is open in the active skill; load_skill is NOT cumulative (one task = one skill)
+plan_open_strict	refused: a plan is open in the active skill; load_skill is NOT cumulative (one task = one skill = one plan), finish the plan (update_todo until the end), then reload
+pointer_not_written	refused: the active skill pointer was not written ($STATE)
+pointer_symlink	refused: the active skill pointer is a symlink ($STATE); a state file is never a symlink
+pos_x_y_z	refused: pos must be x,y,z ($A7)
+pose_reference_missing	refused: the reference pose is missing (%s)
+pose_upload_refused	refused: the machine refused the pose upload (%s)
+position_needs_three_numbers	refused: pos must be x,y,z (%s)
+position_needs_three_numbers_2	refused: pos must be x,y,z (%s)
+preset_missing	refused: the router preset is missing (%s)
+process_opened	opened: %s (PID %s); it runs; its output goes to %s
+program_name_not_lowercase	refused: "%s" is not a program name (lowercase, digits, _ . + - only)
+program_not_found	refused: "%s" is not found. Look in: the PATH, the given path, and %s (two levels).
+program_open_must_be	refused: the program to open must be named
+project_absent	le projet %s n'a pas de project.yml
+project_field_absent	le projet ne déclare pas %s
+project_loaded	project loaded: %s
+project_missing	refused: the declared project is missing (%s)
+project_name	projects: project NAME REFUSED (%s) ; a name carries no / nor .. and never leaves projects/
+project_name_invalid	refused: invalid project name (no / nor ..)
+project_name_required	refused: project name expected (no / nor ..)
+project_no_root	le projet %s ne déclare pas de racine
+project_none	aucun projet n'est chargé
+project_opens_skill_s	the project %s opens %s skill(s) out of %s
+project_root_not_found	refused: project root not found
+project_skill_absent	refused: the project %s does not open the skill %s (its skills: %s)
+project_unloaded_whole_skillset	project unloaded: the whole skillset is reopened
+project_yml_not_found	refused: %s/%s/project.yml not found
+projects_not_found	refused: projects/ not found (%s)
+prompt_empty	refused: empty or missing prompt
+proof_missing	l'étape %s reste ouverte : %s manque dans le retour de %s
+proof_not_ok	l'étape %s reste ouverte : le retour de %s n'est pas ok
+provenance_true_false	refused: no_provenance must be true or false
+purge_incomplete	refused: the purge did not complete; the temporary file stayed in place ($TM)
+query_empty	refused: empty or missing query
+r_number_a3	refused: r must be a number ($A3)
+rb_number_a4	refused: rb must be a number ($A4)
+re_issue_call_confirm	         Re-issue the call with confirm = %s.
+rebase_true_false	refused: rebase must be true or false
+reference_missing	refused: the reference is missing (%s)
+reference_upload_refused	refused: the machine refused the reference upload (%s)
+refusals.human_only_skill	REFUSED: %s loads from the human door only.
+refusals.tool_unknown	REFUSED: no such tool here.
+refusals.arity	REFUSED: the arguments do not match the body.
+refusals.id_mismatch	REFUSED: the register id and the body id disagree.
+refusals.family_mismatch	REFUSED: the register family and the body family disagree.
+refusals.missing_arg	REFUSED: the argument '%s' is required and was not given.
+refusals.bad_value	REFUSED: the value of '%s' does not fit its declared type.
+refusals.bad_body	REFUSED: the body names neither a command nor a machine/op.
+refusals.unfilled	REFUSED: an argument hole was left unfilled in the call.
+refusals.empty_call	REFUSED: the call came out empty.
+refusals.tool_not_allowed	REFUSED: this tool is not allowed by the active skill.
+refusals.approval_required	REFUSED: this tool waits for a human signature.
+refusals.timeout	REFUSED: no answer within the allowed time.
+refusals.path_outside_canon	REFUSED: the path leaves the canon.
+refusals.plan_is_closed	the step advances by the machine, not the plan
+refusals.doc_first	REFUSED: the doc of %s is read first -- load_doc is the only tool of this turn.
+refusals.plan_first	REFUSED: no plan here -- todo writes it first, and it is the only tool of this turn.
+refusals.overdue	REFUSED: the plan has not moved for %s turns -- update_todo is the only tool of this turn.
+refusals.not_on_step	REFUSED: this tool is not the one the step names.
+refusals.plan_file_missing	REFUSED: no plan file for this agent -- todo writes it first.
+refusals.plan_steps_bound	REFUSED: the plan takes %s steps at most.
+refusals.plan_line_bound	REFUSED: a step takes %s characters at most.
+refusals.plan_state_unknown	REFUSED: the state is %s or %s, nothing else.
+refusals.big_plan_open	REFUSED: the project carries an open big plan -- change_big_todo replaces it.
+refusals.big_plan_no_project	REFUSED: no project loaded -- the big plan lives in the project manifest (project.yml, PROJECT_PLAN).
+refusals.big_plan_missing	REFUSED: the loaded project carries no big plan -- big_todo writes it first.
+refusals.step_no_effect	the file %s did not move (%s bytes), the step stays open
+refused_generic	REFUSED: %s
+regions_written	   %s: %s regions, layer %s written (%s bytes)
+register_true_false	refused: no_register must be true or false
+registry_missing	refused: the registry is missing (%s)
+registry_unknown	refused: LA_CONFIG is empty; the registry is unknown
+registry_unreadable	refused: the registry is unreadable (%s)
+reinstall_true_false	refused: reinstall must be true or false
+removal_failed	refused: removing %s failed: %s
+removal_named_twice_name	refused: a removal is named TWICE (name and confirm). I read "%s" and "%s".
+removal_needs_confirm	refused: a removal is named TWICE (name and confirm). I read "$P" and "${C:-nothing}"
+remove_missing_true_false	refused: remove_missing must be true or false
+remove_old_true_false	refused: remove_old must be true or false
+remove_preview_image_true	refused: remove_preview_image must be true or false
+remove_through_symlink	refused: the target is a symlink (skills/$SLUG); we do not remove through it
+remove_true_false	refused: remove must be true or false
+removed_with_its_config	removed: %s (was %s); gone with it: %s; its configuration stayed (no --purge)
+render_no_image	refused: the render is done and the machine renders no image
+render_not_down	refused: the render did not come down
+render_resize_failed	refused: the render could not be brought back to %sx%s
+render_resized	the machine render: %s -> %sx%s
+render_timeout	refused: the render did not come in 1200 s (prompt %s)
+replace_true_false	refused: replace must be true or false
+request_not_built	refused: the request could not be built
+rerank_no_answer	le reranker n'a rien rendu : %s
+rerank_no_candidate	aucun tool candidat à juger
+rerank_resident_silent	trim_forms: the rerank resident does not answer on 127.0.0.1:%s - the forms are not reshaped, the mechanical cap holds
+rerank_silent	le reranker ne répond pas : %s
+rerun_failed_true_false	refused: rerun_failed must be true or false
+reset_true_false	refused: reset must be true or false
+resize_failed_note	note: the resize failed, the image stays at full size
+resolve_users_true_false	refused: resolve_users must be true or false
+resource_dir	RESOURCE %s OF SKILL %s: the directory %s (%s file(s), %s sub-directory(ies))
+resource_nature	nature: %s; %s byte(s). It is not READ here: it is handled by its tool.
+resource_nature_db	nature: %s; %s byte(s). It is not READ here: it is handled by its tool (a database
+resource_nature_tail	by sqlite3, an image by its reader). Naming it is enough to know it is there.
+resource_not_text	RESOURCE %s OF SKILL %s IS A FILE THAT IS NOT TEXT: %s
+resource_single_not_text	RESOURCE %s OF SKILL %s (the only file of %s) IS A FILE THAT IS NOT TEXT:
+restore_true_false	refused: restore must be true or false
+resume_empty	refused: empty value; the resume section wants at least one line
+resume_line_too_long	refused: the resume line $LONG goes past $CH bytes (the cap.chars bound); nothing is written
+resume_true_false	refused: resume must be true or false
+return_carries_neither_body	refused: return %s carries neither a body nor a path
+rollback_true_false	refused: rollback must be true or false
+rot_x_y_z	refused: rot must be x,y,z ($A8)
+rotation_needs_three_numbers	refused: rot must be x,y,z (%s)
+rotation_needs_three_numbers_2	refused: rot must be x,y,z (%s)
+rough_number_a4	refused: rough must be a number ($A4)
+rt_number_a3	refused: rt must be a number ($A3)
+search_list_tools_pattern	to search: list_tools <pattern>
+search_true_false	refused: search must be true or false
+second_key_unused	second: key %s of section second: matches NO text: ignored
+second_order_hint	        (the order is declared in la_config.yaml, section second:, key order)
+second_section_absent	second: section %s ABSENT from the declared order: emitted at the end
+second_section_unknown	second: UNKNOWN section in the declared order (%s): ignored
+secret_absent	clé absente de l'environnement et de .env : %s
+secret_stdin_true_false	refused: secret_from_stdin must be true or false
+section_not_found	refused: the section does not exist in the spec (%s); write_spec fills, it does not create
+section_not_written	refused: the section was not set (%s)
+section_set_line_s	%s: section %s set (%s line(s); bounds cap.lines=%s cap.chars=%s)
+section_written	skills/$SLUG/skill.yaml: $NL line(s) set in %s
+seek_official	look for the OFFICIAL source, read it, and cite what you read.
+seek_on_web	Look for it on the WEB (web_search), read the right source, cite it.
+seg_integer_a4	refused: seg must be an integer ($A4)
+seg_integer_a5	refused: seg must be an integer ($A5)
+seg_integer_a6	refused: seg must be an integer ($A6)
+selection_from	selection set from %s
+selection_set	selection set from %s
+self_message	refused: $N does not write to itself (law 2019)
+session_body_missing_d	refused: the session body is missing ($D)
+session_db_missing	refused: no session database (%s)
+set_default_true_false	refused: set_default must be true or false
+set_law_writes_one	refused: set_law writes ONE law; I received several
+shared_library_missing	refused: the shared library is missing ($PROCS/lib.sh)
+shared_library_missing_procs	refused: the shared library is missing ($PROCS/lib.sh)
+signal_malformed	refused: malformed signal (%s); the signals are TERM and KILL
+signal_not_delivered	refused: the signal %s could not be carried to the pid %s
+size_integer_a5	refused: size must be an integer ($A5)
+skill_absent	la skill %s n'existe pas
+skill_absent_file	refused: the skill does not exist (skills/$SLUG/skill.yaml)
+skill_already_opened	cette skill est déjà ouverte dans le projet : %s
+skill_created	skills/$SLUG/skill.yaml created; each field is then set by its own tool
+skill_document_line	document %s of skill %s: %s
+skill_exists	refused: the skill already exists (skills/$SLUG); the template_file never overwrites a skill
+skill_field_absent	la skill ne déclare pas ce champ : %s
+skill_file_write_failed	refused: cannot write (skills/$SLUG/skill.yaml)
+skill_flag_unknown	une skill n'a que deux drapeaux : APPROVAL, PERMANENT_TODO — pas %s
+skill_missing_loud	refused: THE SKILL DOES NOT EXIST (skills/$SLUG/skill.yaml)
+skill_name	skills: skill NAME REFUSED (%s) ; a name carries no / nor .. and never leaves skills/ ; NO skill is active
+skill_name_not_lowercase	refused: "%s" is not a skill name (lowercase, digits, - and _)
+skill_none	aucune skill n'est armée
+skill_not_agent_written	refused: this skill was not written by the agent; it does not carry the template_file mark (source: $MARK)
+skill_not_found	refused: the skill "%s" does not exist under skills/
+skill_not_in_project	refused: the skill "$S" is not declared in project ${PNAME:-none} -- the project lists its skills
+skill_not_opened	cette skill n'est pas ouverte dans le projet : %s
+skill_pointer_not_written	refused: the active skill pointer was not written (%s)
+skill_section_unknown	une skill ne s'écrit que dans son TODO ou son ERROR : %s
+skill_still_there	refused: the skill stayed in place (skills/$SLUG)
+skill_trashed	skills/$SLUG removed: moved to the system trash, never erased
+skills_dir_missing	refused: skills/ not found; the tool scope does not exist ($SK)
+skilltodo_absent	la skill %s n'a pas de todo ouvert
+skilltodo_done	le todo de %s est fini
+skip_flat_not_taken	   refused: %s could not take the flat colour back
+skip_flat_refused	   refused: the machine refused the flat colour of %s, next
+skip_no_flat	   refused: %s gives no flat colour, next
+skip_no_layer	   refused: %s (no layer %s), next
+skip_signature_check_true	refused: skip_signature_check must be true or false
+skip_verify_true_false	refused: skip_verify must be true or false
+sleep_interrupted	sleep: interrupted at %s s out of %s, a human word
+source_missing	refused: the source is missing (%s)
+source_outside_list_memory	refused: source outside the list (%s); memory or sessions
+spec_section_missing_number	refused: no spec section carries the hundred %s
+sqlite3_missing_machine	refused: sqlite3 is missing from the machine
+step_x_y_z	refused: step must be x,y,z ($A4)
+steps_gone	refused: STEPS no longer exist -- a route is written in the PLAN with PERMANENT_TODO: true
+still_installed_after_removal	refused: %s is still installed after the removal (nothing moved)
+store_true_false	refused: no_store must be true or false
+strict_true_false	refused: strict must be true or false
+stroke_alone	the stroke, alone: %s (%sx%s, %s layer(s) in total)
+stroke_only	the stroke, alone: %s (%sx%s, %s layer(s) in total)
+sub_agent_state_could	refused: the sub-agent state could not be written (%s)
+subfolder_refused	refused: the armed skill does not open subfolders (RULES.create_subfolder)
+subject_missing	refused: the free text (the subject) is missing on the standard input
+submitted	submitted: %s (model %s, source %sx%s)
+summary_ask	Résume ces dix messages.
+summary_engine_silent	le petit modèle ne répond pas : %s
+summary_no_answer	le petit modèle n'a rien rendu : %s
+summary_nothing_to_compact	il n'y a rien à compacter : le tour est vide
+switch_already_set	table: $NM (id $ID) is already $VOULU; 0 byte changed, $BC intact
+switch_done	table: %s (id %s) enabled %s -> %s; line %s of %s, no other byte touched
+switch_failed	refused: the switch did not take (%s)
+symlink_forbidden	refused: %s is a symlink (forbidden)
+table_already_carries_tool	refused: the table already carries the tool %s -- to change it: delete_tool, then add_tool
+table_could_not_be	refused: the table could not be re-read before writing
+table_line_added	table: id %s (%s, %s) added; body set in %s (%s bytes); %s byte(s) and %s line(s) at the end of the table; %s
+table_line_removed	table: id $ID ($NM) removed; $RT line(s) out, no other line touched$DEHORS
+table_lines_carry_n	table: %s line(s) carry "%s"
+table_missing	refused: the table is missing (%s)
+table_more_lines	... and %s other line(s) carrying "%s"
+table_moved_outside_added	refused: the table moved outside the added line; the table and the body are rendered
+table_no_line	table: no line carries "%s" (%s lines in total)
+tag_cannot_be_set	refused: cannot set the tag %s
+tag_malformed	refused: a malformed tag ($BAD); letter, digit, dash, dot, underscore
+tags_empty	refused: empty value; the tags line wants at least one tag
+tail_table_moved_nothing	refused: the tail of the table moved; nothing is written
+tail_true_false	refused: no_tail must be true or false
+target_absent	refused: the target is missing
+target_exists	refused: the target already exists ($D)
+target_is_dir	refused: the target is a directory (skills/$SLUG/skill.yaml); we only remove a skill file
+target_symlink	refused: the target is a symlink (skills/$SLUG)
+target_symlink_file	refused: the target is a symlink (skills/$SLUG/skill.yaml)
+template_missing	refused: the template_file is missing ($SM)
+template_no_mark	refused: the template_file does not carry a skill mark (source: ...): $SM
+template_no_skill_mark	refused: the template_file does not carry a skill mark (source: ...): $SM
+temporary_space	refused: no temporary space
+temporary_space_tmpdir	refused: no temporary space (TMPDIR)
+terms_empty	refused: empty terms, or fewer than 2 characters
+text_found_image_path	no text found in the image ({{path}})
+text_from_source	The text is taken from the SOURCE (web_search), and it is cited.
+text_too_short	refused: text under 3 characters
+theirs_true_false	refused: theirs must be true or false
+todo_empty	un todo sans étape n'est pas un todo
+todo_mark_unknown	cette marque n'existe pas dans un todo : %s
+todo_too_long	une étape dépasse %s caractères
+todo_too_many	le todo dépasse %s étapes
+too_many_lines_bound	refused: too many lines (%s; the bound cap.lines is %s)
+too_many_section	refused: too many lines ($NL; the bound cap.lines is $CL)
+tool_absent	le registre ne porte pas de tool %s
+tool_already_there	ce tool est déjà dans la skill : %s
+tool_arg_required	refused: a tool is required (the exact name, as tools_find renders it)
+tool_broken	ce tool ne se lit pas : %s
+tool_closed	le canal %s ne peut pas appeler %s
+tool_disabled	le tool %s est éteint
+tool_failed	échec : %s
+tool_name_liar	le fichier %s ne définit pas la fonction de son nom
+tool_name_malformed	refused: the tool does not have the shape of a name ($G)
+tool_name_shape	refused: a tool name carries only lowercase, digits and underscore (%s)
+tool_arg_bare	refusé : l'argument %s tombe dans un mot shell nu avec un métacaractère ; le corps doit le quoter, ou la valeur doit être propre
+tool_needs_approval	le tool %s attend une approbation
+tool_not_in_skill	ce tool n'est pas dans la skill : %s
+tool_not_in_table	refused: the tool does not exist in the table ($G)
+tool_not_of_step	le tool %s n'appartient pas à l'étape %s
+tool_ok	ok %s (%d ms)
+tool_refused	refusé : %s
+gate_tool_not_offered	refusé : %s n'est pas dans le toolset de ce tour
+tool_registry_too_wide	wide scope: the 3300+ tools of the registry are NOT listed here. Each tool lives in a skill
+tool_too_long_bytes	refused: tool too long (%s bytes; the bound is 40)
+tool_unknown	refused: no machine named %s in this carrier
+tool_unknown_named	refused: no tool named %s; look it up with tools_find "<word>"
+tool_without_body	refused: no body for the tool $NM (looked in $TOOLS/$DIRS); we do not switch a tool without a body
+tools_dir_missing	refused: the %s tools directory is missing (%s)
+tools_empty	refused: empty value; the tools section wants at least one tool
+tools_example	example: %s_tools_find "layer"
+tools_find_all	  %s_tools_find "" all        lists everything (25 lines at most)
+tools_find_family	  %s_tools_find "" READ       lists a family (READ, WRITE, MANAGE)
+tools_find_search	  %s_tools_find "words"       searches (12 lines at most, full sheet up to 3)
+tools_map	%s map: %d tools, reached by their name (the verb of the op)
+tools_name_none	refused: no %s tool carries (%s), neither in name nor in description
+tools_name_none_search	no name carries (%s): I search the %s descriptions
+tools_results	%d result(s) for (%s) in %s (narrow the words for the sheet):
+tools_sheet_hint	one tool sheet: %s_tools_find "<its name>"
+tools_table_missing	refused: the tools table is missing (${LA_CONFIG:-unknown})
+tools_title	%d tools connus
+tools_total_narrow	--\t--\t%d in total, 25 rendered: narrow with ls <sub-family> or <words>\n
+tools_word_shorter	try a shorter word, or %s_tools_find "" all for the list
+topic_malformed	malformed topic (%s): the resources named by the skill are served
+topic_not_named	the requested topic (%s) is not named by the skill %s: the named resources are served.
+trace_candidate_filter	loop: trace    candidate filtering: %s ms (%s lines)
+trace_candidates_cache	loop: trace    candidates: cache (%s lines)
+trace_facts_secondary	loop: trace  turn %s  facts+secondary: %s ms
+trace_meaning_preselect	loop: trace    meaning preselection %s ms
+trace_model_call	loop: trace  turn %s  MODEL call: %s ms  (%s bytes of payload)
+trace_permanent_todo	loop: trace    permanent todo step %s ms
+trace_share_rerank	loop: trace    share rerank %s ms
+trace_skill_setup	loop: trace    skill %s ms | tools+dirs %s ms | lock+approval %s ms
+trace_table_index	loop: trace    table index %s ms
+trace_table_index_looked_up	loop: trace    table index (scope) %s ms
+trace_tools_chosen	loop: trace  turn %s  scope build (candidates, pick, rerank): %s ms
+trace_tools_looked_up	loop: trace    scope: %s name(s) looked up, %s line(s) kept
+transcription_rendered_nothing_path	refused: the transcription rendered nothing (%s)
+trash_refused	refused: the system trash refused the move (skills/$SLUG)
+tree_todo	à écrire
+trim_forms_no_request	trim_forms: no request to judge (neither argument 2, nor a human message in the history): the forms are NOT reshaped
+tris_integer_a2	refused: tris must be an integer ($A2)
+tube_number_a4	refused: tube must be a number ($A4)
+tunnel_brick_missing	refused: the tunnel brick is absent (%s)
+tunnel_down	down: %s disappeared%s
+tunnel_needs_sudo	refused: sudo would ask for a password ; provision the tunnel from a logged shell
+tunnel_public_bad	refused: %s is not a usable address (letters, digits, dot, colon, dash)
+tunnel_public_missing	refused: the public address of the desktop is required (tunnel_provision <address>)
+turn_busy	un tour tient déjà la main — laisse-le rendre sa réponse
+turn_closing	Plus aucun outil n'est disponible. Réponds maintenant, en mots, avec ce que tu sais.
+turn_done	tour %s · %d appels · %d s
+turn_interrupted	loop: INTERRUPTION - the turn stops here, by hand.
+turn_no_step	le pas %s n'a pas encore de geste dans le métier turn
+turn_not_wired	le tour n'est pas encore branché : le modèle n'est pas appelé à ce stade
+turn_open	Turn open: plan not finished. update_todo to close the step. (said: %s)
+turn_reply_missing	le modèle n'a rien répondu : le tour est refusé, reply est obligatoire
+turn_same_words	you have just said exactly that: do not repeat it, take the next step or answer the open plan
+turn_stopped_no_reply	The turn stopped without a reply: %s
+turns_outside_range	refused: turns outside 1..6 ({{turns}})
+two_tools_same_name	deux tools portent le même nom : %s
+unit_missing	REFUSED: systemd-run is not on this machine.
+unity_analytics_opt_code	refused: unity analytics opt-in (code %s) : %s
+unity_analytics_opt_out	refused: unity analytics opt-out (code %s) : %s
+unity_analytics_status_code	refused: unity analytics status (code %s) : %s
+unity_assets_export_code	refused: unity assets export (code %s) : %s
+unity_assets_import_code	refused: unity assets import (code %s) : %s
+unity_assets_inspect_code	refused: unity assets inspect (code %s) : %s
+unity_auth_consumers_code	refused: unity auth consumers (code %s) : %s
+unity_auth_default_code	refused: unity auth default (code %s) : %s
+unity_auth_list_code	refused: unity auth list (code %s) : %s
+unity_auth_login_code	refused: unity auth login (code %s) : %s
+unity_auth_logout_code	refused: unity auth logout (code %s) : %s
+unity_auth_revoke_code	refused: unity auth revoke (code %s) : %s
+unity_auth_status_code	refused: unity auth status (code %s) : %s
+unity_auth_switch_code	refused: unity auth switch (code %s) : %s
+unity_bug_code	refused: unity bug (code %s) : %s
+unity_build_code	refused: unity build (code %s) : %s
+unity_build_run_code	refused: unity build run (code %s) : %s
+unity_cache_clean_code	refused: unity cache clean (code %s) : %s
+unity_cache_info_code	refused: unity cache info (code %s) : %s
+unity_cache_key_code	refused: unity cache key (code %s) : %s
+unity_changelog_code	refused: unity changelog (code %s) : %s
+unity_ci_init_code	refused: unity ci init (code %s) : %s
+unity_cli_missing	refused: the unity CLI is missing
+unity_close_code	refused: unity close (code %s) : %s
+unity_cloud_org_clear	refused: unity cloud org clear-default (code %s) : %s
+unity_cloud_org_create	refused: unity cloud org create (code %s) : %s
+unity_cloud_org_current	refused: unity cloud org current (code %s) : %s
+unity_cloud_org_list	refused: unity cloud org list (code %s) : %s
+unity_cloud_org_set	refused: unity cloud org set-default (code %s) : %s
+unity_cloud_project_clear	refused: unity cloud project clear-default (code %s) : %s
+unity_cloud_project_current	refused: unity cloud project current (code %s) : %s
+unity_cloud_project_list	refused: unity cloud project list (code %s) : %s
+unity_cloud_project_set	refused: unity cloud project set-default (code %s) : %s
+unity_cloud_status_code	refused: unity cloud status (code %s) : %s
+unity_collaboration_annotations_count	refused: unity collaboration annotations count (code %s) : %s
+unity_collaboration_annotations_create	refused: unity collaboration annotations create (code %s) : %s
+unity_collaboration_annotations_delete	refused: unity collaboration annotations delete-fields (code %s) : %s
+unity_collaboration_annotations_delete_failed	refused: unity collaboration annotations delete (code %s) : %s
+unity_collaboration_annotations_export	refused: unity collaboration annotations export (code %s) : %s
+unity_collaboration_annotations_get	refused: unity collaboration annotations get (code %s) : %s
+unity_collaboration_annotations_list	refused: unity collaboration annotations list (code %s) : %s
+unity_collaboration_annotations_replies	refused: unity collaboration annotations replies (code %s) : %s
+unity_collaboration_annotations_resolve	refused: unity collaboration annotations resolve (code %s) : %s
+unity_collaboration_annotations_status	refused: unity collaboration annotations status (code %s) : %s
+unity_collaboration_annotations_unresolve	refused: unity collaboration annotations unresolve (code %s) : %s
+unity_collaboration_annotations_update	refused: unity collaboration annotations update (code %s) : %s
+unity_collaboration_attachments_add	refused: unity collaboration attachments add sketch (code %s) : %s
+unity_collaboration_attachments_add_file_failed	refused: unity collaboration attachments add file (code %s) : %s
+unity_collaboration_attachments_add_spatial_failed	refused: unity collaboration attachments add spatial (code %s) : %s
+unity_collaboration_attachments_delete	refused: unity collaboration attachments delete (code %s) : %s
+unity_collaboration_attachments_download	refused: unity collaboration attachments download (code %s) : %s
+unity_collaboration_attachments_list	refused: unity collaboration attachments list (code %s) : %s
+unity_collaboration_attachments_update	refused: unity collaboration attachments update spatial (code %s) : %s
+unity_collaboration_attachments_update_3	refused: unity collaboration attachments update sketch (code %s) : %s
+unity_collaboration_attachments_update_file_failed	refused: unity collaboration attachments update file (code %s) : %s
+unity_collaboration_attachments_upload	refused: unity collaboration attachments upload (code %s) : %s
+unity_collaboration_jira_configs	refused: unity collaboration jira configs (code %s) : %s
+unity_collaboration_jira_issues	refused: unity collaboration jira issues unlink (code %s) : %s
+unity_collaboration_jira_issues_2	refused: unity collaboration jira issues types (code %s) : %s
+unity_collaboration_jira_issues_3	refused: unity collaboration jira issues search (code %s) : %s
+unity_collaboration_jira_issues_4	refused: unity collaboration jira issues link (code %s) : %s
+unity_collaboration_jira_issues_5	refused: unity collaboration jira issues list (code %s) : %s
+unity_collaboration_jira_issues_6	refused: unity collaboration jira issues get (code %s) : %s
+unity_collaboration_jira_issues_7	refused: unity collaboration jira issues create (code %s) : %s
+unity_collaboration_jira_project	refused: unity collaboration jira project add (code %s) : %s
+unity_collaboration_jira_project_2	refused: unity collaboration jira project link (code %s) : %s
+unity_collaboration_jira_project_3	refused: unity collaboration jira project update (code %s) : %s
+unity_collaboration_jira_project_4	refused: unity collaboration jira project delete (code %s) : %s
+unity_collaboration_jira_project_5	refused: unity collaboration jira project unlink (code %s) : %s
+unity_collaboration_jira_server	refused: unity collaboration jira server test (code %s) : %s
+unity_collaboration_jira_server_2	refused: unity collaboration jira server permissions (code %s) : %s
+unity_collaboration_jira_server_3	refused: unity collaboration jira server update (code %s) : %s
+unity_collaboration_jira_server_4	refused: unity collaboration jira server add (code %s) : %s
+unity_collaboration_jira_server_5	refused: unity collaboration jira server projects (code %s) : %s
+unity_collaboration_jira_server_6	refused: unity collaboration jira server users (code %s) : %s
+unity_collaboration_jira_server_7	refused: unity collaboration jira server delete (code %s) : %s
+unity_collaboration_reactions_add	refused: unity collaboration reactions add (code %s) : %s
+unity_collaboration_reactions_remove	refused: unity collaboration reactions remove (code %s) : %s
+unity_collaboration_read_code	refused: unity collaboration read (code %s) : %s
+unity_collaboration_subscribe_code	refused: unity collaboration subscribe (code %s) : %s
+unity_collaboration_thumbnail_download	refused: unity collaboration thumbnail download (code %s) : %s
+unity_collaboration_thumbnail_upload	refused: unity collaboration thumbnail upload (code %s) : %s
+unity_collaboration_unsubscribe_code	refused: unity collaboration unsubscribe (code %s) : %s
+unity_config_accelerator_code	refused: unity config accelerator (code %s) : %s
+unity_config_get_code	refused: unity config get (code %s) : %s
+unity_config_list_code	refused: unity config list (code %s) : %s
+unity_config_proxy_code	refused: unity config proxy (code %s) : %s
+unity_config_resolve_code	refused: unity config resolve (code %s) : %s
+unity_config_set_code	refused: unity config set (code %s) : %s
+unity_config_unset_code	refused: unity config unset (code %s) : %s
+unity_config_update_check	refused: unity config update-check (code %s) : %s
+unity_context_current_code	refused: unity context current (code %s) : %s
+unity_context_delete_code	refused: unity context delete (code %s) : %s
+unity_context_list_code	refused: unity context list (code %s) : %s
+unity_context_save_code	refused: unity context save (code %s) : %s
+unity_context_use_code	refused: unity context use (code %s) : %s
+unity_diagnose_accelerator_code	refused: unity diagnose accelerator (code %s) : %s
+unity_diagnose_proxy_code	refused: unity diagnose proxy (code %s) : %s
+unity_diagnose_update_code	refused: unity diagnose update (code %s) : %s
+unity_docs_code	refused: unity docs (code %s) : %s
+unity_doctor_code	refused: unity doctor (code %s) : %s
+unity_editor_add_code	refused: unity editor add (code %s) : %s
+unity_editor_module_add	refused: unity editor module add (code %s) : %s
+unity_editor_module_list	refused: unity editor module list (code %s) : %s
+unity_editor_module_refresh	refused: unity editor module refresh (code %s) : %s
+unity_editor_module_remove	refused: unity editor module remove (code %s) : %s
+unity_editors_add_code	refused: unity editors add (code %s) : %s
+unity_editors_default_code	refused: unity editors default (code %s) : %s
+unity_editors_info_code	refused: unity editors info (code %s) : %s
+unity_editors_install_path	refused: unity editors install-path (code %s) : %s
+unity_editors_list_code	refused: unity editors list (code %s) : %s
+unity_editors_module_add	refused: unity editors module add (code %s) : %s
+unity_editors_module_list	refused: unity editors module list (code %s) : %s
+unity_editors_module_refresh	refused: unity editors module refresh (code %s) : %s
+unity_editors_module_remove	refused: unity editors module remove (code %s) : %s
+unity_editors_path_code	refused: unity editors path (code %s) : %s
+unity_editors_prune_code	refused: unity editors prune (code %s) : %s
+unity_editors_running_code	refused: unity editors running (code %s) : %s
+unity_editors_upgrade_code	refused: unity editors upgrade (code %s) : %s
+unity_editors_verify_code	refused: unity editors verify (code %s) : %s
+unity_env_code	refused: unity env (code %s) : %s
+unity_hub_install_code	refused: unity hub install (code %s) : %s
+unity_install_code	refused: unity install (code %s) : %s
+unity_install_modules_code	refused: unity install-modules (code %s) : %s
+unity_install_path_code	refused: unity install-path (code %s) : %s
+unity_job_cancel_code	refused: unity job cancel (code %s) : %s
+unity_job_status_code	refused: unity job status (code %s) : %s
+unity_job_wait_code	refused: unity job wait (code %s) : %s
+unity_language_code	refused: unity language (code %s) : %s
+unity_license_activate_code	refused: unity license activate (code %s) : %s
+unity_license_list_code	refused: unity license list (code %s) : %s
+unity_license_return_code	refused: unity license return (code %s) : %s
+unity_license_server_list	refused: unity license server list (code %s) : %s
+unity_license_server_status	refused: unity license server status (code %s) : %s
+unity_license_status_code	refused: unity license status (code %s) : %s
+unity_list_code	refused: unity list (code %s) : %s
+unity_logs_code	refused: unity logs (code %s) : %s
+unity_mcp_configure_code	refused: unity mcp configure (code %s) : %s
+unity_mcp_missing	refused: the unity-mcp CLI is missing
+unity_mcp_missing_paths	refused: the unity-mcp CLI is missing (neither in the PATH, nor in /mnt/hermes_workspace/hermes/bin)
+unity_modules_list_code	refused: unity modules list (code %s) : %s
+unity_open_code	refused: unity open (code %s) : %s
+unity_pipeline_automation_apps	refused: unity pipeline automation apps get (code %s) : %s
+unity_pipeline_automation_apps_2	refused: unity pipeline automation apps list (code %s) : %s
+unity_pipeline_automation_jobs	refused: unity pipeline automation jobs list (code %s) : %s
+unity_pipeline_automation_jobs_2	refused: unity pipeline automation jobs get (code %s) : %s
+unity_pipeline_automation_pipelines	refused: unity pipeline automation pipelines get (code %s) : %s
+unity_pipeline_automation_pipelines_2	refused: unity pipeline automation pipelines list (code %s) : %s
+unity_pipeline_cloud_build	refused: unity pipeline cloud-build targets get (code %s) : %s
+unity_pipeline_cloud_build_2	refused: unity pipeline cloud-build builds list (code %s) : %s
+unity_pipeline_cloud_build_3	refused: unity pipeline cloud-build builds get (code %s) : %s
+unity_pipeline_cloud_build_4	refused: unity pipeline cloud-build targets list (code %s) : %s
+unity_pipeline_install_code	refused: unity pipeline install (code %s) : %s
+unity_pipeline_list_code	refused: unity pipeline list (code %s) : %s
+unity_pipeline_list_versions	refused: unity pipeline list-versions (code %s) : %s
+unity_pipeline_upgrade_code	refused: unity pipeline upgrade (code %s) : %s
+unity_projects_add_code	refused: unity projects add (code %s) : %s
+unity_projects_clean_code	refused: unity projects clean (code %s) : %s
+unity_projects_clone_code	refused: unity projects clone (code %s) : %s
+unity_projects_close_code	refused: unity projects close (code %s) : %s
+unity_projects_create_code	refused: unity projects create (code %s) : %s
+unity_projects_exec_code	refused: unity projects exec (code %s) : %s
+unity_projects_export_code	refused: unity projects export (code %s) : %s
+unity_projects_import_code	refused: unity projects import (code %s) : %s
+unity_projects_info_code	refused: unity projects info (code %s) : %s
+unity_projects_link_cloud	refused: unity projects link cloud (code %s) : %s
+unity_projects_link_vcs	refused: unity projects link vcs (code %s) : %s
+unity_projects_list_code	refused: unity projects list (code %s) : %s
+unity_projects_new_code	refused: unity projects new (code %s) : %s
+unity_projects_open_code	refused: unity projects open (code %s) : %s
+unity_projects_pin_code	refused: unity projects pin (code %s) : %s
+unity_projects_remove_code	refused: unity projects remove (code %s) : %s
+unity_projects_require_code	refused: unity projects require (code %s) : %s
+unity_projects_size_code	refused: unity projects size (code %s) : %s
+unity_projects_unlink_cloud	refused: unity projects unlink cloud (code %s) : %s
+unity_projects_unlink_vcs	refused: unity projects unlink vcs (code %s) : %s
+unity_projects_unpin_code	refused: unity projects unpin (code %s) : %s
+unity_projects_upgrade_code	refused: unity projects upgrade (code %s) : %s
+unity_projects_verify_code	refused: unity projects verify (code %s) : %s
+unity_recompile_code	refused: unity recompile (code %s) : %s
+unity_releases_code	refused: unity releases (code %s) : %s
+unity_run_code	refused: unity run (code %s) : %s
+unity_status_code	refused: unity status (code %s) : %s
+unity_templates_create_code	refused: unity templates create (code %s) : %s
+unity_templates_delete_code	refused: unity templates delete (code %s) : %s
+unity_templates_edit_code	refused: unity templates edit (code %s) : %s
+unity_templates_info_code	refused: unity templates info (code %s) : %s
+unity_templates_list_code	refused: unity templates list (code %s) : %s
+unity_templates_location_code	refused: unity templates location (code %s) : %s
+unity_templates_pack_code	refused: unity templates pack (code %s) : %s
+unity_test_code	refused: unity test (code %s) : %s
+unity_vcs_affected_code	refused: unity vcs affected (code %s) : %s
+unity_vcs_blame_code	refused: unity vcs blame (code %s) : %s
+unity_vcs_conflicts_code	refused: unity vcs conflicts (code %s) : %s
+unity_vcs_diff_code	refused: unity vcs diff (code %s) : %s
+unity_vcs_doctor_code	refused: unity vcs doctor (code %s) : %s
+unity_vcs_explain_code	refused: unity vcs explain (code %s) : %s
+unity_vcs_git_migrate	refused: unity vcs git migrate-lfs (code %s) : %s
+unity_vcs_git_worktree	refused: unity vcs git worktree remove (code %s) : %s
+unity_vcs_git_worktree_2	refused: unity vcs git worktree add (code %s) : %s
+unity_vcs_hooks_install	refused: unity vcs hooks install (code %s) : %s
+unity_vcs_hooks_status	refused: unity vcs hooks status (code %s) : %s
+unity_vcs_hooks_uninstall	refused: unity vcs hooks uninstall (code %s) : %s
+unity_vcs_merge_setup	refused: unity vcs merge-setup (code %s) : %s
+unity_vcs_providers_code	refused: unity vcs providers (code %s) : %s
+unity_vcs_resolve_code	refused: unity vcs resolve (code %s) : %s
+unity_vcs_setup_code	refused: unity vcs setup (code %s) : %s
+unity_vcs_status_code	refused: unity vcs status (code %s) : %s
+unity_vcs_summarize_code	refused: unity vcs summarize (code %s) : %s
+unity_vcs_switch_code	refused: unity vcs switch (code %s) : %s
+unity_vcs_sync_code	refused: unity vcs sync (code %s) : %s
+unity_vcs_uvcs_changesets	refused: unity vcs uvcs changesets (code %s) : %s
+unity_vcs_uvcs_locks	refused: unity vcs uvcs locks (code %s) : %s
+unity_vcs_uvcs_review	refused: unity vcs uvcs review resolve (code %s) : %s
+unity_vcs_uvcs_review_2	refused: unity vcs uvcs review reply (code %s) : %s
+unity_vcs_uvcs_review_3	refused: unity vcs uvcs review list (code %s) : %s
+unity_vcs_uvcs_review_4	refused: unity vcs uvcs review comments (code %s) : %s
+unity_version_code	refused: unity version (code %s) : %s
+unity_watch_test_code	refused: unity watch test (code %s) : %s
+unknown_action_list_tools	refused: unknown action (%s); list_tools, add_tool, install_tool, delete_tool, enable_tool,
+unknown_argument_type_path	refused: unknown argument type (%s) for %s; path, enum, int, bool, text
+unknown_command	commande inconnue : %s
+unknown_machine_one	refused: unknown machine (%s); one of: %s
+unknown_state_st_progress	refused: unknown state (%s); progress or complete
+unknown_tool	tool inconnu ici : %s
+unknown_vision_model	refused: unknown vision model (%s); small or big
+unlink_workspace_true_false	refused: unlink_workspace must be true or false
+unresolve_root_annotation_true	refused: unresolve_root_annotation must be true or false
+unset_true_false	refused: unset must be true or false
+unzip_missing	refused: unzip is missing from the machine; a .kra is a zip and there is nothing to open it
+update_bridge_restart	  the bridge restarts in one second (detached): %s
+update_bridge_restart_bare	  the bridge restarts in one second (detached)
+update_dirty	  the tree is DIRTY: an update on top of it would lose this work (git status)
+update_local_commits	  %s LOCAL commit(s) not pushed: a pull --ff-only will refuse
+update_net_failed	  the network (git fetch) failed: I do not know what is waiting
+update_no_install	  install.sh is missing: nothing set
+update_no_systemctl	  systemctl is missing: no unit touched
+update_refused_tree_dirty	refused: the tree is DIRTY (git status). An update on top would lose that work.
+update_refused_turn_running	refused: a turn is running (pid %s). Wait for it to finish.
+update_restart_failed	    %s did not restart (journalctl --user -u %s)
+update_spec_updates_one	refused: update_spec updates ONE law; I received several
+update_tag	  tag %s set (going back is possible)
+update_version_before	  version before : %s
+upload_refused	refused: the machine refused the upload of %s
+upscale_timeout	refused: the upscale did not come in 600 s (prompt %s)
+upscaled_not_down	refused: the upscaled image did not come down (%s)
+upscaled_summary	upscaled %sx: %s (%s, %s bytes) -- the model rendered %s
+url_true_false	refused: url must be true or false
+usable_word	refused: no usable word
+usage	les commandes : /help /tools /doctor /quit — ou : <tool> argument=valeur
+value_above_maximum	%s passe au-dessus de son plafond
+value_below_minimum	%s passe sous son plancher
+value_empty_id	refused: empty value; an id without content is not written
+value_not_a_number	cette clé veut un nombre, pas %s
+value_outside_allowed_list	refused: %s is outside the allowed list (pos | rot | scale | mat)
+value_outside_choices	%s n'est pas dans la liste fermée
+vcs_true_false	refused: vcs must be true or false
+verbose_true_false	refused: verbose must be true or false
+verdict_outside_list	refused: verdict outside the list (ok | fail)
+verify_true_false	refused: verify must be true or false
+visible_must_be_true	refused: visible must be true or false (%s)
+vision_bounds_must_be_numbers	refused: the bounds of inpaint are integers (x y width height)
+vision_found_nothing	no object found (threshold %.2f ; 80 COCO classes, no background, no case)
+vision_image_unreadable	refused: the image could not be read (%s)
+vision_inpaint_needs_four_bounds	refused: inpaint wants four bounds: x y width height
+vision_mode_unknown	refused: unknown mode (%s) ; boxes, matte, depth or inpaint
+vision_model_missing_on_machine	refused: the vision model is missing from the machine (%s)
+vision_model_unknown	refused: unknown vision model (${MODEL:-absent}); small or big
+vision_output_folder_missing	refused: the output folder does not exist (%s)
+vision_service_empty_result	refused: the vision service rendered nothing (model %s)
+vision_service_no_answer	refused: the vision service did not answer ($A)
+vision_service_silent	refused: the vision service does not answer (%s; model %s); was it started?
+vision_service_unreachable	refused: the vision service does not answer ($A; model $MODEL); was it started?
+vision_usage	usage: micro_vision.py boxes|matte|depth|inpaint <image> [bounds] [out]
+vision_zone_needs_positive_size	refused: a zone to repair needs a positive width and height
+vision_zone_outside_image	refused: the zone to repair falls outside the image (%d %d %d %d)
+voice_answered	refused: the voice answered: ${OUT:-nothing}
+voice_request_failed	refused: the voice request could not be built
+voice_unreachable	refused: the resident voice does not answer ($SRV); nothing started
+w_number_a3	refused: w must be a number ($A3)
+wait_true_false	refused: wait must be true or false
+watch_event	refused: the event %s is not in the closed list (law 1553).
+watch_true_false	refused: watch must be true or false
+watcher_full_list	the whole list: %s
+watcher_no_verdict	veilleur : no verdict has been rendered yet (%s)
+wg_down_silent	refused: wg-quick returned 0 but $IFACE is still there -- the teardown did not happen
+wg_up_silent	refused: wg-quick returned 0 but $IFACE does not exist -- nothing was mounted
+wgquick_missing	refused: wg-quick is missing from the machine (wireguard-tools)
+width_height_outside_range	refused: width or height outside 64..2048, steps outside 1..100
+wireguard_down_failed	refused: wg-quick down $IFACE failed (%s)
+wireguard_up_failed	refused: wg-quick up $IFACE failed (%s)
+word_carries_only_letters	refused: the word %s carries only letters, digits, dash and underscore
+workflow_refused	refused: the service refused the workflow
+workspace_missing	refused: the workspace is missing (%s)
+workstream_goal_required	refused: empty goal; change_big_todo wants what the workstream must produce
+workstream_name_required	refused: empty name; change_big_todo wants the workstream name
+write_failed	refused: cannot write (%s)
+write_failed_file	refused: cannot write ($F)
+write_failed_table	refused: cannot write ($TBL)
+write_file_wants_path	refused: write_file wants a path
+written_by	written by %s: %s (%s bytes)
+written_by_bytes	written by %s: %s (%s bytes)
+wrong_judgements	the wrong judgements:%s
+yes_true_false	refused: yes must be true or false
+tool_awaits_human	signed gesture needed: %s waits for the human on the page -- nothing ran.
+bigtodo_before_unload	the project %s cannot come out before the big todo is updated: call update_big_todo once, then unload.
+skill_unloaded_todo_done	the todo is finished: the skill %s is unloaded, its tools are closed. Say it in your reply.
+cli_ask_sign	%s %s — signer ? [o/N] 
+cli_help	le terminal de LA, client de la route unique. commandes :   la                      le panneau, puis une invite   la status               l''état en une ligne   la turn "..."           un tour complet ; la réponse s''affiche et se dit   la say "..."            la voix seule   la hear <fichier.wav>   l''oreille seule   la tools                ce que la table porte   la tool <nom>           un outil et ses arguments   la skills / la projects ce qui est chargé   la pending / la approve la demande en attente, et la signature   la log [n]              le terminal, ses dernières lignes   la apk                  reconstruire et servir l''app 
+cli_need_sentence	il faut une phrase.
+cli_need_tool	il faut un nom d'outil.
+cli_need_wav	il faut un fichier wav.
+cli_nothing_signed	rien signé.
+cli_nothing_waits	rien n'attend la main.
+cli_panel_foot	%s faute(s) · skill %s · projet %s
+cli_panel_head	LA  tour %s · modèle %s · %s
+cli_panel_keys	la status · la turn "..." · la approve · la tools · la log · la help
+cli_route_refused	la route refuse : %s
+cli_route_silent	la route ne répond pas (%s) : %s
+cli_status	tour %s · %s · %s tok · ram %s
+cli_tool_tip	la tool <nom> montre un outil et ses arguments.
+cli_unknown	je ne connais pas « %s ». la help.
+cli_voice	voix : %s
+cli_waits	%s attend : %s — signature nécessaire.
+cli_bar	skill %s · projet %s · %s
+cli_themes	thèmes disponibles : %s — la --theme <nom> ou LA_THEME=<nom>.
+cli_answer_title	réponse
+cli_tools_title	outils
+cli_keys	/q quitter · /clear vider · /help commandes · /status · /skills · /pending · ↑ historique
+cli_thinking	le tour est en cours…
+cli_elapsed	%s s
+cli_ready	prêt — écris une phrase, ou /help pour les commandes.
+tool_op_without_machine	refused: %s declares an op but no machine to run it on
+krita_bridge_closed	refused: krita is not answering — open the editor so its bridge can wake
+doc_empty	refused: the document %s is empty
+doc_absent	refused: %s is not in the document
+engine_quota	le moteur %s a épuisé son quota — bascule sur un autre modèle dans le selecteur
+wake_pivots_wake	["l'humain vient de demander quelque chose, il attend une réponse", 'une tâche est bloquée et demande une décision', 'un ouvrier a échoué, il faut réparer', 'une tâche vient de se terminer, il faut enchaîner']
+wake_pivots_sleep	['un simple battement de cœur du système, rien à faire', 'un journal technique répété sans changement', "un ouvrier avance normalement, personne n'est en attente", 'une notification sans importance, déjà connue']
+write_out_of_perimeter	refused: %s is outside the worker's perimeter (work/ or the active project)
+trivial_words	bonjour salut hello hi coucou merci beaucoup ok d accord dak top parfait super bien recu reçu bonne nuit a bientot bientôt au revoir ciao yo ça va ca va
+investigate_empty_question	refused: empty question
+investigate_path_missing	refused: the file is missing (%s)
+investigate_no_passage	refused: the reranker found no passage
+investigate_no_answer	refused: the small model gave no answer
+voice_sym_lparen	 entre parenthèses 
+voice_sym_rparen	 ferme la parenthèse 
+voice_sym_lbracket	 entre crochets 
+voice_sym_rbracket	 ferme le crochet 
+voice_sym_lbrace	 entre accolades 
+voice_sym_rbrace	 ferme l'accolade 
+voice_sym_slash	 slash 
+voice_sym_backslash	 antislash 
+voice_sym_underscore	 underscore 
+voice_sym_amp	 et 
+voice_sym_at	 arobase 
+voice_sym_hash	 dièse 
+voice_sym_percent	 pour cent 
+voice_sym_plus	 plus 
+voice_sym_equal	 égal 
+voice_sym_star	 étoile 
+voice_sym_lt	 inférieur à 
+voice_sym_gt	 supérieur à 
+voice_sym_pipe	 barre 
+voice_sym_dash	 tiret 
+voice_sym_entre_paren	 entre parenthèses 
+voice_sym_entre_crochet	 entre crochets 
+voice_sym_entre_accolade	 entre accolades 
+gate_tool_repeat	refusé : %s a déjà été appelé %d fois ce tour — arrête de boucler, agis avec un autre outil ou reply
+big_todo_point_empty	aucun point : donne les étapes séparées par des points-virgules
+num_malformed	numéro invalide : %s — donne un entier
+human_only_skill	la skill %s ne s'ouvre qu'à l'humain

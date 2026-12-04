@@ -137,6 +137,12 @@ def toolrun(name, args=None, cwd=None):
             return {"ok": False, "result": "", "why": refusal}
         env = dict(os.environ)
         env.setdefault("MA_ROOT", config.root())
+        # many tools call $(msg KEY ...) for their error strings -> provide the shim
+        # (reads assets/texts.tsv) so they work without any LA dependency.
+        if "$(msg " in script or "msg_has " in script:
+            shim = os.path.join(os.path.dirname(os.path.abspath(__file__)), "msgshim.sh")
+            if os.path.exists(shim):
+                script = "source %s\n%s" % (shlex.quote(shim), script)
         try:
             done = subprocess.run(
                 ["bash", "-c", script],

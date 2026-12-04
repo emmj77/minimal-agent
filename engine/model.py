@@ -218,21 +218,27 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
 
 def _count_tokens(usage, spec=None, role=None):
     """Accumulate token usage into the shared UI state and log the REAL tokens
-    (response.usage, solution n°3) into agent.db. Best-effort, never fatal."""
+    (response.usage, solution n°3) into agent.db. Best-effort, never fatal.
+
+    ollama-cloud caches identical prompt prefixes AUTOMATICALLY (no cache_control needed):
+    a repeated prefix returns `prompt_tokens_details.cached_tokens > 0` and those tokens are
+    ~10x cheaper. We read that field so the counter reflects what is really billed, instead
+    of showing the full (inflated) prompt size."""
     if not usage:
         return
     pt = int(usage.get("prompt_tokens", 0) or 0)
     ct = int(usage.get("completion_tokens", 0) or 0)
     tt = int(usage.get("total_tokens", 0) or (pt + ct))
+    cached = int((usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0)
     try:
         from . import ui
-        ui.add_tokens(pt, ct)
+        ui.add_tokens(pt, ct, cached=cached)
     except Exception:
         pass
     try:
         from . import agentdb
         agentdb.usage_add(role, (spec or {}).get("provider", ""),
-                          (spec or {}).get("model", ""), pt, ct, tt)
+                          (spec or {}).get("model", ""), pt, ct, tt, cached=cached)
     except Exception:
         pass
 

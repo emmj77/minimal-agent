@@ -26,7 +26,7 @@ def _inbox_path():
 
 
 def _blank():
-    return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0},
+    return {"ts": 0, "tokens": {"prompt": 0, "completion": 0, "total": 0, "cached": 0},
             "workers": [], "servers": [], "models": [], "messages": [], "tool_calls": [],
             "orchestrator": {"model": "", "provider": ""},
             "chat": {"no": 1, "since": 0, "chars": 0, "tokens": 0},
@@ -95,11 +95,12 @@ def _rotate_if_needed(d):
     return d
 
 
-def add_tokens(prompt=0, completion=0):
+def add_tokens(prompt=0, completion=0, cached=0):
     d = _load()
     t = d["tokens"]
     t["prompt"] += int(prompt or 0)
     t["completion"] += int(completion or 0)
+    t["cached"] = int(t.get("cached", 0)) + int(cached or 0)
     t["total"] = t["prompt"] + t["completion"]
     c = _chat_meta(d)
     c["tokens"] += int(prompt or 0) + int(completion or 0)

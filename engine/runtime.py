@@ -74,17 +74,24 @@ class Agent:
             self.messages.insert(1, st)
 
     def _window(self):
-        """Sliding window of the last `agent.window_messages` messages (default 20). The
-        two protected headers (system=0, state=1) always stay; the oldest conversation
-        turns beyond the window are DROPPED (their essence survives in the sticky memory).
-        A character cap (`agent.history_max_chars`) is a secondary guard against one huge
-        tool output bloating a kept message."""
-        keep = int(config.get("agent", "window_messages", 20))
+        """Sliding window, PER ROLE (user spec):
+          - orchestrator: keep only the last `agent.window_orchestrator` messages (~4) — the
+            last exchanges with the human. Older turns are dropped (essence survives in the
+            sticky memory block).
+          - worker: keep NO conversation (0). A worker has no exchange: it gets its task +
+            state block, reports once, and ends. Nothing else belongs in its context.
+        The two protected headers (system=0, state=1) always stay. A character cap
+        (`agent.history_max_chars`) is a secondary guard against one huge tool output."""
+        default = 4 if self.role == "orchestrator" else 0
+        key = "window_orchestrator" if self.role == "orchestrator" else "window_worker"
+        keep = int(config.get("agent", key, default))
         start = 2 if (len(self.messages) >= 2 and str(
             self.messages[1].get("content", "")).startswith(self._STATE_MARK)) else 1
         convo = self.messages[start:]
-        if keep > 0 and len(convo) > keep:
-            convo = convo[-keep:]        # drop the oldest turns -> sliding window
+        if keep <= 0:
+            convo = []                   # worker (or window off): no conversation kept
+        elif len(convo) > keep:
+            convo = convo[-keep:]        # orchestrator: last N turns only
         self.messages = self.messages[:start] + convo
         # secondary size guard: stub an oversized NON-newest tool/assistant body
         budget = int(config.get("agent", "history_max_chars", 0))

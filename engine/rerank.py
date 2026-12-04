@@ -203,15 +203,18 @@ ERROR_HINTS = ("error", "erreur", "denied", "refusé", "refused", "not found",
 def filter_output(command, output):
     """Triage a multi-line command output before it reaches the model.
 
-    If the output has more than `min_lines` lines, rerank each line against the command
-    and keep the top-K most relevant, ALWAYS keeping error-looking lines. Returns
-    (text, kept, total). If reranking is off/unavailable or the output is short, returns
-    it unchanged (kept == total)."""
+    Triggers when the output is EITHER longer than `min_lines` lines OR larger than
+    `min_chars` characters (user spec: the reranker must reduce the tool return, not let
+    a few fat lines through unfiltered). Then rerank each line against the command and
+    keep the top-K most relevant, ALWAYS keeping error-looking lines. Returns
+    (text, kept, total). If reranking is off/unavailable or the output is genuinely small,
+    returns it unchanged (kept == total)."""
     if not config.get("system1", "rerank_terminal", False):
         return output, 0, 0
     lines = [ln for ln in output.splitlines() if ln.strip()]
     min_lines = int(config.get("system1", "rerank_min_lines", 15))
-    if len(lines) <= min_lines:
+    min_chars = int(config.get("system1", "rerank_min_chars", 1200))
+    if len(lines) <= min_lines and len(output) <= min_chars:
         return output, len(lines), len(lines)
     top_k = int(config.get("system1", "rerank_top_k", 10))
     ranked = rerank(command, lines)

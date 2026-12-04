@@ -96,7 +96,8 @@ shell:
 
 agent:
   max_rounds: 12                         # runaway guard only; a normal turn is 1-4 rounds
-  window_messages: 20                    # sliding window: keep the last N conversation messages (0 = no window)
+  window_orchestrator: 4                 # orchestrator keeps only the last N conversation messages (~last exchange)
+  window_worker: 0                       # worker keeps NO conversation (task + state only; reports once, ends)
   history_max_chars: 20000               # secondary size guard: stub old tool/assistant content past this many chars (0 = off)
 
 db:
@@ -283,7 +284,8 @@ system1:
   floor_tool: 0.0                        # min score for a tool/skill to be selected
   floor_wake: 1.0                        # min relevance for the watcher to consider a task covered
   rerank_terminal: true                  # triage multi-line terminal output before it reaches the model
-  rerank_min_lines: 15                   # only triage outputs longer than this
+  rerank_min_lines: 15                   # triage outputs longer than this...
+  rerank_min_chars: 1200                 # ...OR bigger than this many chars (fat few-line outputs too)
   rerank_top_k: 10                       # keep this many most-relevant lines (+ all error lines)
   reflex: true                           # answer simple status questions (heure/date/RAM/disque/serveurs/projet) locally, no LLM
   reflex_floor: 2.0                      # min top1-margin for a reflex answer; below -> LLM decides (fail-open)

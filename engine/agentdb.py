@@ -33,7 +33,8 @@ _SCHEMA = (
     "CREATE TABLE IF NOT EXISTS usage_log ("
     " id INTEGER PRIMARY KEY AUTOINCREMENT,"
     " ts REAL, role TEXT, provider TEXT, model TEXT,"
-    " prompt_tokens INTEGER, completion_tokens INTEGER, total_tokens INTEGER)",
+    " prompt_tokens INTEGER, completion_tokens INTEGER, total_tokens INTEGER,"
+    " cached_tokens INTEGER DEFAULT 0)",
 )
 
 
@@ -134,14 +135,15 @@ def templates_all():
 
 
 # ── usage (tokens réels renvoyés par l'API, n°3) ──
-def usage_add(role, provider, model, prompt_tokens, completion_tokens, total_tokens):
+def usage_add(role, provider, model, prompt_tokens, completion_tokens, total_tokens, cached=0):
     """Enregistre une ligne de consommation réelle (response.usage). Best-effort."""
     c = conn()
     c.execute(
         "INSERT INTO usage_log (ts, role, provider, model, prompt_tokens,"
-        " completion_tokens, total_tokens) VALUES (?,?,?,?,?,?,?)",
+        " completion_tokens, total_tokens, cached_tokens) VALUES (?,?,?,?,?,?,?,?)",
         (time.time(), str(role or ""), str(provider or ""), str(model or ""),
-         int(prompt_tokens or 0), int(completion_tokens or 0), int(total_tokens or 0)))
+         int(prompt_tokens or 0), int(completion_tokens or 0), int(total_tokens or 0),
+         int(cached or 0)))
     c.commit()
 
 

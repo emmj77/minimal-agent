@@ -130,6 +130,8 @@ daemon:
   inbox_poll: 1.5                        # seconds between inbox/worker checks
   backoff_s: 60                          # seconds to wait before retrying a stuck open todo
   server_poll_s: 10                      # seconds between local-server status probes
+  mail_check_min: 120                    # minutes between Gmail checks for new mail (2 h)
+  mail_watch: true                       # wake the orchestrator when a new unread mail lands
 
 # ── Web / bridge: the single HTTP door the mobile app (Ma Agent) and any web client reach. ──
 # host 0.0.0.0 = reachable over the tailnet; reach = the address the phone dials.

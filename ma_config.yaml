@@ -107,8 +107,7 @@ skills:
   top_n: 20                              # how many skills the reranker proposes per task
 
 tools:
-  source: "/home/moussa/Documents/LA/tools"   # LA tool catalog dir (absolute; relative resolves under project root)
-  db_path: "state/tool.db"               # imported catalog the worker searches by keyword (sqlite3)
+  db_path: "state/tool.db"               # the tool catalog (source of truth; no external import)
   top_n: 8                               # how many relevant tools the reranker proposes per task
 
 memory:

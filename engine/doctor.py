@@ -58,10 +58,19 @@ def _tooldb():
 
 
 def _landrun():
-    tool = config.get("sandbox", "tool", "landrun")
-    path = shutil.which(tool)
+    tool = str(config.get("sandbox", "tool", "landrun"))
+    # chercher dans le PATH ET dans les emplacements fixes : le service systemd (webapi)
+    # n'a pas ~/.local/bin dans son PATH, mais le binaire y est — le doctor doit donner
+    # le meme verdict quel que soit son lanceur (shell, service, CLI).
+    cands = [shutil.which(tool)]
+    base = tool
+    if not os.path.isabs(base):
+        cands += [os.path.expanduser("~/.local/bin/" + base),
+                  os.path.expanduser("~/bin/" + base),
+                  "/usr/local/bin/" + base, "/usr/bin/" + base]
+    path = next((p for p in cands if p and os.path.exists(p)), None)
     if not path:
-        return _check("landrun", "landrun", False, "%s introuvable dans le PATH" % tool)
+        return _check("landrun", "landrun", False, "%s introuvable (PATH + emplacements fixes)" % tool)
     return _check("landrun", "landrun", os.access(path, os.X_OK), path)
 
 

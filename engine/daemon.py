@@ -84,6 +84,7 @@ def run():
     last_active = time.time()
     last_project = None
     last_server = 0.0
+    last_mail = time.time()                      # mail watch clock
     # ── voice: speak the orchestrator's replies to the human (streaming + barge-in) ──
     voice = None
     if config.get("voice", "speak_every_turn", True):
@@ -150,6 +151,24 @@ def run():
             last_active = time.time()
             _sleep(float(config.get("daemon", "backoff_s", 60)))  # don't hammer a stuck todo
             continue
+
+        # 2b. new mail -> wake the orchestrator to judge relevance and tell the human
+        mail_every = float(config.get("daemon", "mail_check_min", 5)) * 60
+        if config.get("daemon", "mail_watch", True) and time.time() - last_mail >= mail_every:
+            last_mail = time.time()
+            try:
+                from . import mailwatch
+                fresh, first_run = mailwatch.new_mail()
+                if fresh and not first_run:
+                    lines = "\n".join("- %s | %s" % (m["from"], m["subject"]) for m in fresh)
+                    _run_turn(
+                        "Nouveaux mails (%d) dans la boite emmj77@gmail.com :\n%s\n"
+                        "Juge la pertinence de chacun. Ne signale a l'utilisateur que ce qui "
+                        "compte vraiment (reponds-lui en une phrase s'il y a quelque chose "
+                        "d'important, sinon reste bref)." % (len(fresh), lines),
+                        effort="low")
+            except Exception as _me:
+                print("[mail] watch error:", _me)
 
         # 3. idle for idle_hours -> advance a project (round-robin)
         if time.time() - last_active >= idle_hours * 3600:

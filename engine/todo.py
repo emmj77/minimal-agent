@@ -85,6 +85,31 @@ def workers_with_tasks():
             and any(_NAME.match(f) for f in os.listdir(os.path.join(root, w)))]
 
 
+def sweep_done():
+    """Move finished task files (done_worker_NN.yaml) to the trash. The worker cannot run
+    gio trash itself under the landrun sandbox (bind-mounts look like separate filesystems),
+    so it renames todo_->done_ to signal completion; the harness reaps them here at start."""
+    import subprocess
+    root = str(_root())
+    if not os.path.isdir(root):
+        return []
+    reaped = []
+    for w in os.listdir(root):
+        d = os.path.join(root, w)
+        if not os.path.isdir(d):
+            continue
+        for f in os.listdir(d):
+            if f.startswith("done_worker_") and f.endswith(".yaml"):
+                p = os.path.join(d, f)
+                try:
+                    subprocess.run(["gio", "trash", p], capture_output=True, timeout=10)
+                    if not os.path.exists(p):
+                        reaped.append(p)
+                except Exception:
+                    pass
+    return reaped
+
+
 def line(worker, number, data):
     """One-line display: total + skill together."""
     n = len(_scan(worker))

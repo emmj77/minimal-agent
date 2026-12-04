@@ -31,6 +31,8 @@ def make_orchestrator(cwd=None, session=None, servers=(), task=None):
     system = system.replace("{memory}", memory.read() or "(no history yet)")
     system = system.replace("{runtime}", _runtime_block(servers))
     system = system.replace("{project}", _project_block())
+    system = system.replace("{todo_root}", str(todo._root()))
+    system = system.replace("{ma_root}", str(config.root()))
     return runtime.Agent("orchestrator", system, cwd=cwd, session=session)
 
 
@@ -97,6 +99,7 @@ def _worker_tool_block(name):
 def make_worker(name, cwd=None, session=None):
     tpl = config.get("prompts", "worker", "")
     system = (tpl.replace("{name}", name)
+                 .replace("{todo_root}", str(todo._root()))
                  .replace("{tools}", _worker_tool_block(name))
                  .replace("{tasks}", _worker_task_block(name)))
     model_name, effort = _worker_model_effort(name)

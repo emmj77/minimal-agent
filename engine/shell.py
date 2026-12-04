@@ -239,6 +239,18 @@ def _maybe_rewrite(command):
     return command
 
 
+def guard_command(command):
+    """Apply the shared guard to a command run OUTSIDE the PTY (e.g. toolrun's bash -c).
+    Returns (refusal, rewritten): refusal is a string to abort with, or None to proceed;
+    rewritten is the rm->gio-trash-rewritten command (same rules the interactive shell uses)."""
+    g = config.section("guard")
+    if g.get("enabled"):
+        verb = _forbidden_hit(command, g.get("forbidden") or [])
+        if verb:
+            return ("REFUSED by harness guard: '%s' is forbidden." % verb), command
+    return None, _maybe_rewrite(command)
+
+
 def _forbidden_hit(command, forbidden):
     for verb in forbidden:
         if re.search(r"(^|[;&|\s])" + re.escape(str(verb)) + r"(\s|$)", command):

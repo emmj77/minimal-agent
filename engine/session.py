@@ -44,6 +44,7 @@ class Session:
             self.user_lines.append({"from": m.sender, "text": m.text})
 
     def run_until_idle(self):
+        todo.sweep_done()          # reap task files workers finished last run (they only mv->done_)
         for _ in range(self.max_pumps):
             self._drain_inbox()
             launched = self._spawn_workers()

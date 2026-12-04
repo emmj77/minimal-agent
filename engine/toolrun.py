@@ -14,7 +14,7 @@ import shlex
 import sqlite3
 import subprocess
 
-from . import bridge, config
+from . import bridge, config, shell
 
 
 def _db_path():
@@ -131,6 +131,10 @@ def toolrun(name, args=None, cwd=None):
 
     if command:
         script = _substitute(command, values)
+        # same guard as the interactive shell: forbidden verbs refused, rm -> gio trash
+        refusal, script = shell.guard_command(script)
+        if refusal is not None:
+            return {"ok": False, "result": "", "why": refusal}
         env = dict(os.environ)
         env.setdefault("MA_ROOT", config.root())
         try:
@@ -151,6 +155,9 @@ def toolrun(name, args=None, cwd=None):
         return {"ok": False, "result": out, "why": "exit %s" % done.returncode}
 
     if machine and op:
-        return bridge.bridge_call(machine, op, values, timeout, str(name))
+        try:
+            return bridge.bridge_call(machine, op, values, timeout, str(name))
+        except Exception as err:
+            return {"ok": False, "result": "", "why": "bridge fault: %s" % err}
 
     return {"ok": False, "result": "", "why": "tool has neither command nor machine:op"}

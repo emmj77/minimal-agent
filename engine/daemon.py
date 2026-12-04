@@ -153,6 +153,11 @@ def run():
                 else:
                     try:
                         _run_turn(m)
+                    except Exception as _e:
+                        print("[daemon] turn error:", _e)
+                        ui.add_message("orchestrator",
+                                       "(erreur interne du tour: %s)" % _e, kind="to_user",
+                                       for_user=True)
                     finally:
                         if voice is not None:
                             voice.enabled = False   # queued sentences still play; autonomous turns stay silent
@@ -161,7 +166,10 @@ def run():
 
         # 2. anti-block: an unfinished todo -> wake to finish it (bounded, then back off)
         if _todo_unfinished():
-            _run_turn("Une tâche reste ouverte: termine-la.", effort="low")
+            try:
+                _run_turn("Une tâche reste ouverte: termine-la.", effort="low")
+            except Exception as _e:
+                print("[daemon] todo turn error:", _e)
             last_active = time.time()
             _sleep(float(config.get("daemon", "backoff_s", 60)))  # don't hammer a stuck todo
             continue
@@ -189,11 +197,14 @@ def run():
             slug = projects.pick_project(rotate_from=last_project)
             if slug:
                 last_project = slug
-                from . import project as _proj
-                _proj.load(slug)                       # make it active -> workers get its cwd
-                ctx = projects.context_block(slug)
-                _run_turn("Avance sur le projet %s. Contexte:\n%s" % (slug, ctx), effort="medium",
-                          cwd=(_proj.active() or {}).get("path"))
+                try:
+                    from . import project as _proj
+                    _proj.load(slug)                       # make it active -> workers get its cwd
+                    ctx = projects.context_block(slug)
+                    _run_turn("Avance sur le projet %s. Contexte:\n%s" % (slug, ctx), effort="medium",
+                              cwd=(_proj.active() or {}).get("path"))
+                except Exception as _e:
+                    print("[daemon] idle project turn error:", _e)
             last_active = time.time()
             continue
 
@@ -201,4 +212,11 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    # safety net: run() owns an infinite loop, so it only returns by raising. Never let an
+    # unexpected exception kill the daemon for good — log it and restart with fresh state.
+    while True:
+        try:
+            run()
+        except Exception as _e:
+            print("[daemon] crashed, restarting in 5s:", _e)
+            time.sleep(5)

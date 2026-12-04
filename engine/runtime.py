@@ -29,53 +29,79 @@ class Agent:
     """One participant on the bus, identified by its channel name."""
 
     def __init__(self, name, system, cwd=None, session=None, role=None,
-                 model_name=None, effort=None):
+                 model_name=None, effort=None, volatile=None):
         self.name = name
         self.role = role or name       # model role for config lookup (worker_01 -> worker)
         self.model_name = model_name   # override the role's model (dictated per task)
         self.effort = effort           # reasoning level (none|low|medium|high)
-        self.system = system
+        self.system = system           # IMMUTABLE prefix (cached): instructions + catalog
         self.cwd = cwd
         self.session = session or ("s" + str(int(time.time())))
+        # messages[0] = immutable system; if a volatile block (memory + runtime + TOTAL) is
+        # given it becomes messages[1], rewritten ONLY when it changes so the prefix stays
+        # byte-identical between calls -> the provider's prompt cache can hit.
         self.messages = [{"role": "system", "content": system}]
+        self._volatile_fn = volatile   # callable -> current volatile text (or None)
+        self._volatile = None
+        if volatile is not None:
+            self._refresh_state()
         self.last_terminal = ""          # last terminal output (for the report net)
         self.sent_to_orchestrator = False
         self._last_reasoning = ""        # chain-of-thought of the current turn (for bubbles)
         BUS.register(name)
 
-    def _compact(self):
-        """Bound the context sent to the model each round. A wake can run up to
-        `agent.max_rounds` rounds, and every round re-sends the FULL message list — so
-        without a cap the prompt grows unbounded (big tool outputs reinjected again and
-        again). Keep the newest messages intact; once the accumulated size passes
-        `agent.history_max_chars`, stub older tool/assistant content to a short marker
-        (structure — role, tool_call_id — is preserved so the API stays valid)."""
-        budget = int(config.get("agent", "history_max_chars", 24000))
-        msgs = self.messages
-        n = len(msgs)
-        if n <= 3 or budget <= 0:
+    # ── context management: immutable prefix + volatile state + sliding window ──
+    _STATE_MARK = "[STATE — memory, runtime, totals]"
+
+    def _refresh_state(self):
+        """Rewrite the volatile state message (messages[1]) ONLY if its content changed.
+        Keeping it identical otherwise preserves the cached prefix (system + state)."""
+        if self._volatile_fn is None:
             return
-        total = 0
-        for i in range(n - 1, 0, -1):          # newest -> oldest, skip system (0)
-            m = msgs[i]
-            c = str(m.get("content") or "")
-            keep_full = i >= n - 2             # the two newest stay whole
-            if not keep_full and total + len(c) > budget and not c.startswith("[…"):
-                if len(c) > 80:
-                    m["content"] = "[… %d car. tronqués pour économiser le contexte …]" % len(c)
+        try:
+            body = self._volatile_fn() or ""
+        except Exception:
+            return
+        text = self._STATE_MARK + "\n" + body
+        if text == self._volatile:
+            return                       # unchanged -> leave messages[1] untouched (cache hit)
+        self._volatile = text
+        st = {"role": "system", "content": text}
+        if len(self.messages) >= 2 and str(self.messages[1].get("content", "")).startswith(
+                self._STATE_MARK):
+            self.messages[1] = st
+        else:
+            self.messages.insert(1, st)
+
+    def _window(self):
+        """Sliding window of the last `agent.window_messages` messages (default 20). The
+        two protected headers (system=0, state=1) always stay; the oldest conversation
+        turns beyond the window are DROPPED (their essence survives in the sticky memory).
+        A character cap (`agent.history_max_chars`) is a secondary guard against one huge
+        tool output bloating a kept message."""
+        keep = int(config.get("agent", "window_messages", 20))
+        start = 2 if (len(self.messages) >= 2 and str(
+            self.messages[1].get("content", "")).startswith(self._STATE_MARK)) else 1
+        convo = self.messages[start:]
+        if keep > 0 and len(convo) > keep:
+            convo = convo[-keep:]        # drop the oldest turns -> sliding window
+        self.messages = self.messages[:start] + convo
+        # secondary size guard: stub an oversized NON-newest tool/assistant body
+        budget = int(config.get("agent", "history_max_chars", 0))
+        if budget > 0:
+            total, n = 0, len(self.messages)
+            for i in range(n - 1, start - 1, -1):
+                m = self.messages[i]
+                c = str(m.get("content") or "")
+                if i < n - 2 and total + len(c) > budget and len(c) > 80 and not c.startswith("[…"):
+                    m["content"] = "[… %d car. tronqués …]" % len(c)
                     c = m["content"]
-            total += len(c)
+                total += len(c)
 
     def _refresh_memory(self):
-        """Re-substitute the MEMORY section of the system prompt with the current recap."""
-        if not self.messages or self.messages[0].get("role") != "system":
-            return
-        import re
-        content = self.messages[0]["content"]
-        current = memory.read() or "(no history yet)"
-        new = re.sub(r"(MEMORY \(recent one-line recap[^\n]*\n).*?(\n\s*RUNTIME:)",
-                     lambda m: m.group(1) + current + m.group(2), content, count=1, flags=re.S)
-        self.messages[0]["content"] = new
+        """Backwards-compatible alias: memory now lives in the volatile state block,
+        not in the immutable system prompt. Refreshing it == refreshing the state."""
+        self._refresh_state()
 
     def _model_call(self):
         """Get the assistant message. The orchestrator streams its text live to the panel
@@ -83,7 +109,8 @@ class Agent:
         the plain blocking call (their internals are private). Falls back to chat() if the
         stream fails on every provider. The turn's reasoning is stashed on self._last_reasoning
         so the send_message tool path can attach it to the user bubble."""
-        self._compact()                 # bound the context before it hits the model
+        self._refresh_state()           # update sticky notes + totals if changed
+        self._window()                  # sliding window of the last N messages
         if self.name != "orchestrator":
             msg = model.chat(self.messages, tools=[tool.SCHEMA], role=self.role,
                              model=self.model_name, effort=self.effort)

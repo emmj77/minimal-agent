@@ -17,6 +17,35 @@ def _runtime_block(servers):
         ram, info["disk_free_gb"], sv, stats.snapshot()["workers_active"])
 
 
+def _token_total_block():
+    """The running token TOTAL, injected in the model's context (volatile state block)."""
+    try:
+        from . import ui
+        t = (ui._load().get("tokens") or {})
+        return "tokens this session: %s in / %s out (total %s)" % (
+            format(int(t.get("prompt", 0)), ","), format(int(t.get("completion", 0)), ","),
+            format(int(t.get("total", 0)), ","))
+    except Exception:
+        return ""
+
+
+def _volatile_fn(servers):
+    """Closure producing the VOLATILE state block (sticky memory + runtime + token TOTAL).
+    Kept OUT of the immutable system prompt so the cached prefix never changes; the Agent
+    rewrites messages[1] only when this text actually changes."""
+    def build():
+        parts = []
+        mem = memory.read()
+        parts.append("MEMORY (recent one-line recap — your sticky notes):\n"
+                     + (mem or "(no history yet)"))
+        parts.append("RUNTIME: " + _runtime_block(servers))
+        tot = _token_total_block()
+        if tot:
+            parts.append("TOTAL: " + tot)
+        return "\n\n".join(parts)
+    return build
+
+
 def make_orchestrator(cwd=None, session=None, servers=(), task=None):
     tpl = config.get("prompts", "orchestrator", "")
     # catalog: project-restricted (if a project is loaded) then task-reranked, capped
@@ -28,12 +57,13 @@ def make_orchestrator(cwd=None, session=None, servers=(), task=None):
     picked = rerank.pick_models(task) if task else model.curated()
     models_line = ", ".join("%s (%s)" % (m.get("id"), m.get("provider")) for m in picked) or "(none)"
     system = system.replace("{models}", models_line)
-    system = system.replace("{memory}", memory.read() or "(no history yet)")
-    system = system.replace("{runtime}", _runtime_block(servers))
     system = system.replace("{project}", _project_block())
     system = system.replace("{todo_root}", str(todo._root()))
     system = system.replace("{ma_root}", str(config.root()))
-    return runtime.Agent("orchestrator", system, cwd=cwd, session=session)
+    # volatile placeholders belong to the state block now, not the cached system prompt
+    system = (system.replace("{memory}", "").replace("{runtime}", "")).rstrip()
+    return runtime.Agent("orchestrator", system, cwd=cwd, session=session,
+                         volatile=_volatile_fn(servers))
 
 
 def _project_block():
@@ -104,4 +134,5 @@ def make_worker(name, cwd=None, session=None):
                  .replace("{tasks}", _worker_task_block(name)))
     model_name, effort = _worker_model_effort(name)
     return runtime.Agent(name, system, cwd=cwd, session=session, role="worker",
-                         model_name=model_name, effort=effort)
+                         model_name=model_name, effort=effort,
+                         volatile=_volatile_fn(()))

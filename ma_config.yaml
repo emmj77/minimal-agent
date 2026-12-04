@@ -93,7 +93,8 @@ shell:
 
 agent:
   max_rounds: 12                         # runaway guard only; a normal turn is 1-4 rounds
-  history_max_chars: 24000               # max context chars re-sent each round (older tool results get stubbed); 0 = off
+  window_messages: 20                    # sliding window: keep the last N conversation messages (0 = no window)
+  history_max_chars: 0                   # secondary size guard (chars re-sent per round; 0 = off)
 
 db:
   log_path: "state/log.db"               # full raw history (never truncated), consultable
@@ -234,12 +235,6 @@ prompts:
 
     PROJECT (the active project and the rules the worker must obey):
     {project}
-
-    MEMORY (recent one-line recap of what happened — your running context):
-    {memory}
-
-    RUNTIME:
-    {runtime}
 
   worker: |
     You are a worker. You execute the tasks in your folder, one by one.

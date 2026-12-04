@@ -210,6 +210,11 @@ def add_message(agent, text, kind="msg", for_user=False, reasoning=""):
     entry = {"ts": time.time(), "agent": agent, "kind": kind, "text": str(text)}
     if reasoning:
         entry["reasoning"] = str(reasoning)
+    # Startup/status bubble ("Maya est prête.") must not pile up across daemon restarts:
+    # drop any earlier identical one so only the freshest stays on screen.
+    if for_user and kind == "to_user" and str(text).strip():
+        d["messages"] = [m for m in d["messages"]
+                         if not (m.get("kind") == "to_user" and m.get("text") == str(text))]
     d["messages"].append(entry)
     d["messages"] = d["messages"][-_max("messages"):]
     c = _chat_meta(d)

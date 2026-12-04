@@ -2,6 +2,8 @@
 dynamic parts (skill catalog, RAM/workers/servers, the worker's tasks+skills) are injected
 here at build time — fixed text in config, what moves built at runtime.
 """
+import os
+
 from . import codemap, config, memory, model, project, rerank, skills, stats, todo
 from . import runtime
 
@@ -229,15 +231,17 @@ def _worker_tool_block(name):
                      for p in picked)
 
 
-def _worker_codemap(name):
+def _worker_codemap(name, cwd=None):
     """Pre-computed project map, filtered to the worker's task: 10-15 relevant files with
     their symbols/keys, so the worker goes straight to the right file+line on turn 1 instead
-    of ls/find/grep exploration. 0 tokens (stdlib), best-effort."""
+    of ls/find/grep exploration. Mapped on the worker's OWN project dir (cwd), not MA's root.
+    0 tokens (stdlib), best-effort."""
     task = _worker_tasks_text(name)
     if not task.strip():
         return "(no task)"
+    root = cwd if (cwd and os.path.isdir(cwd)) else str(config.root())
     try:
-        entries = codemap.relevant(task, root=str(config.root()), n=12)
+        entries = codemap.relevant(task, root=root, n=12)
     except Exception:
         return "(map unavailable)"
     if not entries:
@@ -250,7 +254,7 @@ def make_worker(name, cwd=None, session=None):
     system = (tpl.replace("{name}", name)
                  .replace("{todo_root}", str(todo._root()))
                  .replace("{tools}", _worker_tool_block(name))
-                 .replace("{codemap}", _worker_codemap(name))
+                 .replace("{codemap}", _worker_codemap(name, cwd))
                  .replace("{tasks}", _worker_task_block(name)))
     model_name, effort = _worker_model_effort(name)
     return runtime.Agent(name, system, cwd=cwd, session=session, role="worker",

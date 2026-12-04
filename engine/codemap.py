@@ -22,6 +22,8 @@ _SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "b
 _MAX_FILES = 4000
 _MAX_DEPTH = 8
 _MAX_BYTES = 512 * 1024          # skip huge files
+_CACHE = {}                      # root -> (timestamp, entries)
+_CACHE_TTL = 30                  # seconds
 
 
 def _lines_of(path):
@@ -66,11 +68,16 @@ def _md_headings(text):
     return heads, text.count("\n") + 1
 
 
+_MAP_EXTS = {".py", ".yaml", ".yml", ".md", ".jsonl", ".json", ".txt", ".dat", ".log"}
+
+
 def _entry(relpath, path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in _MAP_EXTS:          # skip binary/media BEFORE reading (big perf win)
+        return None
     text = _lines_of(path)
     if text is None:
         return None
-    ext = os.path.splitext(path)[1].lower()
     if ext == ".py":
         syms, n = _py_symbols(text)
         if not syms:
@@ -93,8 +100,15 @@ def _entry(relpath, path):
 
 
 def build_map(root=".", max_files=_MAX_FILES, max_depth=_MAX_DEPTH):
-    """Walk `root` and return a list of compact per-file entries (strings)."""
+    """Walk `root` and return a list of compact per-file entries (strings).
+    Cached per root for _CACHE_TTL s so back-to-back worker spawns on the same project don't
+    re-walk the tree."""
+    import time
     root = os.path.abspath(root)
+    now = time.time()
+    hit = _CACHE.get(root)
+    if hit and now - hit[0] < _CACHE_TTL:
+        return hit[1]
     entries = []
     for dirpath, dirnames, filenames in os.walk(root):
         rel_depth = dirpath[len(root):].count(os.sep)
@@ -117,6 +131,7 @@ def build_map(root=".", max_files=_MAX_FILES, max_depth=_MAX_DEPTH):
                 entries.append(e)
         if len(entries) >= max_files:
             break
+    _CACHE[root] = (now, entries)
     return entries
 
 

@@ -30,6 +30,10 @@ _SCHEMA = (
     "CREATE TABLE IF NOT EXISTS templates ("
     " id INTEGER PRIMARY KEY AUTOINCREMENT,"
     " kind TEXT, body TEXT, created_at REAL)",
+    "CREATE TABLE IF NOT EXISTS usage_log ("
+    " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+    " ts REAL, role TEXT, provider TEXT, model TEXT,"
+    " prompt_tokens INTEGER, completion_tokens INTEGER, total_tokens INTEGER)",
 )
 
 
@@ -127,3 +131,34 @@ def template_get(kind):
 def templates_all():
     rows = conn().execute("SELECT kind, body FROM templates ORDER BY kind").fetchall()
     return [{"kind": r[0], "body": r[1]} for r in rows]
+
+
+# ── usage (tokens réels renvoyés par l'API, n°3) ──
+def usage_add(role, provider, model, prompt_tokens, completion_tokens, total_tokens):
+    """Enregistre une ligne de consommation réelle (response.usage). Best-effort."""
+    c = conn()
+    c.execute(
+        "INSERT INTO usage_log (ts, role, provider, model, prompt_tokens,"
+        " completion_tokens, total_tokens) VALUES (?,?,?,?,?,?,?)",
+        (time.time(), str(role or ""), str(provider or ""), str(model or ""),
+         int(prompt_tokens or 0), int(completion_tokens or 0), int(total_tokens or 0)))
+    c.commit()
+
+
+def usage_recent(limit=50):
+    rows = conn().execute(
+        "SELECT ts, role, provider, model, prompt_tokens, completion_tokens, total_tokens"
+        " FROM usage_log ORDER BY id DESC LIMIT ?", (int(limit),)).fetchall()
+    return [{"ts": r[0], "role": r[1], "provider": r[2], "model": r[3],
+             "prompt_tokens": r[4], "completion_tokens": r[5], "total_tokens": r[6]}
+            for r in rows]
+
+
+def usage_totals():
+    """Cumul prompt/completion/total + nombre d'appels, sur toute la table."""
+    r = conn().execute(
+        "SELECT COUNT(*), COALESCE(SUM(prompt_tokens),0),"
+        " COALESCE(SUM(completion_tokens),0), COALESCE(SUM(total_tokens),0)"
+        " FROM usage_log").fetchone()
+    return {"calls": r[0], "prompt_tokens": r[1],
+            "completion_tokens": r[2], "total_tokens": r[3]}

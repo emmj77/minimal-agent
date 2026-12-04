@@ -19,6 +19,7 @@ EFFORTS = ("none", "low", "medium", "high")
 def _spec_from(prov_name, model, temperature, timeout, effort=None):
     prov = config.section("providers").get(prov_name) or {}
     return {
+        "provider": prov_name,
         "base_url": str(prov.get("base_url", "")).rstrip("/"),
         "key": str(config.secret(prov.get("secret", ""), "") or ""),
         "model": model,
@@ -113,7 +114,7 @@ def chat(messages, tools=None, tool_choice=None, role="orchestrator", model=None
     for spec in _attempts(role, model, effort):
         try:
             msg, usage = _post(spec, messages, tools, tool_choice)
-            _count_tokens(usage)
+            _count_tokens(usage, spec, role)
             return msg
         except Exception as err:
             if first_err is None:
@@ -136,7 +137,8 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
             url = spec["base_url"] + "/chat/completions"
             u = urlparse(url)
             body = {"model": spec["model"], "messages": messages,
-                    "temperature": spec["temperature"], "stream": True}
+                    "temperature": spec["temperature"], "stream": True,
+                    "stream_options": {"include_usage": True}}
             if spec.get("effort") in EFFORTS:
                 body["reasoning_effort"] = spec["effort"]
             if tools:
@@ -199,7 +201,7 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
                 done["tool_calls"] = [tool_acc[i] for i in sorted(tool_acc)]
             # tokens: use the provider's usage if streamed, else estimate (~4 chars/token)
             if usage:
-                _count_tokens(usage)
+                _count_tokens(usage, spec, role)
             else:
                 pchars = sum(len(str(m.get("content", ""))) for m in messages)
                 from . import ui as _ui
@@ -214,11 +216,23 @@ def chat_stream(messages, tools=None, tool_choice=None, role="orchestrator",
     raise first_err
 
 
-def _count_tokens(usage):
-    """Accumulate token usage into the shared UI state (best-effort, never fatal)."""
+def _count_tokens(usage, spec=None, role=None):
+    """Accumulate token usage into the shared UI state and log the REAL tokens
+    (response.usage, solution n°3) into agent.db. Best-effort, never fatal."""
+    if not usage:
+        return
+    pt = int(usage.get("prompt_tokens", 0) or 0)
+    ct = int(usage.get("completion_tokens", 0) or 0)
+    tt = int(usage.get("total_tokens", 0) or (pt + ct))
     try:
         from . import ui
-        ui.add_tokens(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+        ui.add_tokens(pt, ct)
+    except Exception:
+        pass
+    try:
+        from . import agentdb
+        agentdb.usage_add(role, (spec or {}).get("provider", ""),
+                          (spec or {}).get("model", ""), pt, ct, tt)
     except Exception:
         pass
 

@@ -504,6 +504,7 @@ class Panel(Gtk.Window):
             return
         _send(text)
         self.entry.set_text("")
+        GLib.idle_add(lambda: self._scroll_bottom(True))   # l'utilisateur envoie -> descendre
 
     # ── periodic refresh ──
     def _tick(self):
@@ -815,9 +816,14 @@ class Panel(Gtk.Window):
             r += 1
         bubble.pack_start(grid, False, False, 0)
 
-    def _scroll_bottom(self):
+    def _scroll_bottom(self, force=False):
+        """Scroll to the newest message, but only if the user is already near the bottom
+        (or force=True). Otherwise leave their scroll position alone."""
         adj = self.chat_scroll.get_vadjustment()
-        if adj:
+        if not adj:
+            return False
+        at_bottom = (adj.get_upper() - adj.get_page_size() - adj.get_value()) < 60
+        if force or at_bottom:
             adj.set_value(adj.get_upper() - adj.get_page_size())
         return False
 

@@ -685,6 +685,7 @@
     lastThreadSig = sig;
     msgs = fed.slice(-MAX);
     renderThread();
+    scrollBottom(false);   // auto-scroll quand un nouveau message arrive via /api
   }
 
   function renderSharedState(st) {

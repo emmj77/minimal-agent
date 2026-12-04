@@ -257,12 +257,33 @@ class _Handler(BaseHTTPRequestHandler):
         except BrokenPipeError:
             pass
 
+    def _send_file(self, path, ctype):
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except Exception:
+            return self._send(404, {"ok": False, "error": "apk introuvable"})
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except BrokenPipeError:
+            pass
+
+
     def do_GET(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         try:
             if u.path == "/ping":
                 return self._send(200, {"ok": True, "at": time.time()})
+            if u.path == "/apk":
+                # l'APK construit le plus récent — la MAJ in-app le télécharge puis l'installe
+                apk = os.path.join(config.root(), "android", "app", "build",
+                                   "outputs", "apk", "debug", "app-debug.apk")
+                return self._send_file(apk, "application/vnd.android.package-archive")
             if u.path == "/api":
                 if q.get("lite", ["0"])[0] in ("1", "true"):
                     return self._send(200, _lite())

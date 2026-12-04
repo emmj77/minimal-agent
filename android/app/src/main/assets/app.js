@@ -1511,7 +1511,7 @@
     }, 5000);
     setInterval(() => {
       if (document.visibilityState === 'visible' && !S.busy && !S.recording) syncShared();
-    }, 30000);
+    }, 5000);
     // la pastille dit la verite : on redemande au pont toutes les vingt secondes
     setInterval(() => {
       if (document.visibilityState === 'visible') call('ping');

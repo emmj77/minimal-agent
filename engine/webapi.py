@@ -132,9 +132,9 @@ _BOARD_CACHE = {"at": 0.0, "data": []}
 
 
 def _board_cached():
-    """Machine state (GPU/RAM/network/system) for the Info page, cached ~4s (nvidia-smi cost)."""
+    """Machine state (GPU/RAM/network/system) for the Info page, cached ~2s (nvidia-smi cost)."""
     now = time.time()
-    if now - _BOARD_CACHE["at"] < 4.0 and _BOARD_CACHE["data"]:
+    if now - _BOARD_CACHE["at"] < 2.0 and _BOARD_CACHE["data"]:
         return _BOARD_CACHE["data"]
     try:
         from . import board

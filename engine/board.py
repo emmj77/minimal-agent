@@ -29,6 +29,130 @@ def _row(title, verdict, ok, kind="state", ratio=None, tone=None):
             "kind": kind, "ratio": ratio, "tone": tone}
 
 
+# etat pour calculer le debit (delta entre deux lectures /proc/net/dev)
+_NET_PREV = {"at": 0.0, "iface": {}, }
+
+
+def _net_rates(ifaces):
+    """Return {iface: (rx_bps, tx_bps)} since the previous call, using /proc/net/dev.
+    First call returns zeros (no baseline). Tracks only the requested interfaces."""
+    import time as _t
+    now = _t.time()
+    counters = {}
+    try:
+        with open("/proc/net/dev") as fh:
+            for ln in fh:
+                if ":" not in ln:
+                    continue
+                name, rest = ln.split(":", 1)
+                name = name.strip()
+                if name not in ifaces:
+                    continue
+                nums = rest.split()
+                # rx bytes = field 0, tx bytes = field 8
+                counters[name] = (int(nums[0]), int(nums[8]))
+    except Exception:
+        return {}
+    rates = {}
+    dt = now - _NET_PREV["at"]
+    for name, (rx, tx) in counters.items():
+        prx, ptx = _NET_PREV["iface"].get(name, (rx, tx))
+        if dt > 0 and _NET_PREV["at"] > 0:
+            rates[name] = (max(0, (rx - prx)) / dt, max(0, (tx - ptx)) / dt)
+        else:
+            rates[name] = (0.0, 0.0)
+    _NET_PREV["at"] = now
+    _NET_PREV["iface"] = counters
+    return rates
+
+
+def _fmt_rate(bps):
+    """Human bytes/s: 0 B/s, 12.3 Ko/s, 1.4 Mo/s..."""
+    b = float(bps)
+    for unit in ("o/s", "Ko/s", "Mo/s", "Go/s"):
+        if b < 1024.0 or unit == "Go/s":
+            return ("%.0f %s" % (b, unit)) if unit == "o/s" else ("%.1f %s" % (b, unit))
+        b /= 1024.0
+    return "%.1f Go/s" % b
+
+
+# etat pour ollama cloud (cache long : limite 10 req/min cote ollama)
+_OLLAMA_CACHE = {"at": 0.0, "data": None}
+
+
+def _ollama_fetch():
+    """Balance + 24h usage from the Ollama Cloud API, using MA's own key
+    (config.secret('ollama_cloud')). Cached 120s: the API allows 10 req/min and
+    this is display data — polling every 5s would get rate-limited."""
+    import time as _t
+    now = _t.time()
+    if now - _OLLAMA_CACHE["at"] < 120 and _OLLAMA_CACHE["data"] is not None:
+        return _OLLAMA_CACHE["data"]
+    from . import config
+    key = config.secret("ollama_cloud")
+    if not key:
+        return None
+    import urllib.request, json
+    out = {"balance": None, "usage": None}
+    try:
+        req = urllib.request.Request("https://ollama.com/api/balance",
+                                     headers={"Authorization": "Bearer " + str(key)})
+        out["balance"] = json.load(urllib.request.urlopen(req, timeout=10))
+    except Exception:
+        pass
+    try:
+        req = urllib.request.Request("https://ollama.com/api/usage?range=24h",
+                                     headers={"Authorization": "Bearer " + str(key)})
+        out["usage"] = json.load(urllib.request.urlopen(req, timeout=10))
+    except Exception:
+        pass
+    _OLLAMA_CACHE["at"] = now
+    _OLLAMA_CACHE["data"] = out
+    return out
+
+
+def _fmt_reset(iso):
+    """2026-12-04T06:00:00Z -> '04 06:00Z' (jour + heure UTC)."""
+    try:
+        d, t = iso.split("T")
+        return "%s %sZ" % (d[8:10], t[:5])
+    except Exception:
+        return iso
+
+
+def ollama_section():
+    rows = []
+    data = _ollama_fetch()
+    if not data:
+        rows.append(_row("ollama", "clé absente", False))
+        return {"name": "OLLAMA CLOUD", "icon": "🌊", "rows": rows}
+    bal = data.get("balance") or {}
+    inc = bal.get("included") or {}
+    if "session" in inc:
+        s = inc["session"]
+        pct = s.get("remaining_percent", 0)
+        rows.append(_row("session", "%d%% restant · reset %s" % (round(pct), _fmt_reset(s.get("resets_at", ""))),
+                         pct > 10, kind="bar", ratio=pct / 100.0))
+        w = inc.get("weekly") or {}
+        if w:
+            wpct = w.get("remaining_percent", 0)
+            rows.append(_row("semaine", "%d%% restant · reset %s" % (round(wpct), _fmt_reset(w.get("resets_at", ""))),
+                             wpct > 10, kind="bar", ratio=wpct / 100.0))
+    elif "balance_usd" in inc:
+        left = inc.get("balance_usd", 0)
+        allow = inc.get("allowance_usd", 0)
+        rows.append(_row("crédits", "$%.2f / $%.2f" % (left, allow), left > 0,
+                         kind="bar", ratio=(left / allow) if allow else 0))
+    purch = bal.get("purchased") or {}
+    if purch.get("balance_usd"):
+        rows.append(_row("acheté", "$%.2f" % purch["balance_usd"], True))
+    usage = data.get("usage") or {}
+    tot = (usage.get("totals") or {}).get("request_count")
+    if tot is not None:
+        rows.append(_row("requêtes 24h", "%s" % f"{tot:,}".replace(",", " "), True))
+    return {"name": "OLLAMA CLOUD", "icon": "🌊", "rows": rows}
+
+
 def gpu_section():
     rows = []
     out = _run(["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total,utilization.gpu",
@@ -97,23 +221,39 @@ def _tailscale():
 def network_section():
     rows = []
     ts = _tailscale()
+    # interfaces a suivre pour le debit : l'interface tailscale + l'interface par defaut
+    watch = []
     if ts:
         state, ip = ts
         rows.append(_row("tailscale", "%s · %s" % (state, ip), state == "Running"))
+        watch.append("tailscale0")
     else:
         rows.append(_row("tailscale", "absent", False))
     # primary interface + ipv4
     out = _run(["sh", "-c", "ip -4 route get 1.1.1.1 2>/dev/null"])
+    dev = ""
     if out:
-        dev = ""
         toks = out.split()
+        src = ""
         if "dev" in toks:
             dev = toks[toks.index("dev") + 1]
-        src = ""
+            watch.append(dev)
         if "src" in toks:
             src = toks[toks.index("src") + 1]
         if dev:
             rows.append(_row("route", "%s · %s" % (dev, src or "-"), True))
+    # debit en direct (delta /proc/net/dev) sur les interfaces surveillees
+    if watch:
+        rates = _net_rates(watch)
+        parts = []
+        for itf in watch:
+            if itf in rates and (rates[itf][0] or rates[itf][1]):
+                rx, tx = rates[itf]
+                parts.append("%s ↓%s ↑%s" % (itf, _fmt_rate(rx), _fmt_rate(tx)))
+        if parts:
+            rows.append(_row("débit", " · ".join(parts), True))
+        else:
+            rows.append(_row("débit", "inactif", True))
     return {"name": "RÉSEAU", "icon": "🌐", "rows": rows}
 
 
@@ -152,4 +292,4 @@ def system_section():
 
 
 def sections():
-    return [gpu_section(), ram_section(), network_section(), system_section()]
+    return [gpu_section(), ram_section(), ollama_section(), network_section(), system_section()]

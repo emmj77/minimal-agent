@@ -153,6 +153,101 @@ def ollama_section():
     return {"name": "OLLAMA CLOUD", "icon": "🌊", "rows": rows}
 
 
+# cache partage pour les soldes providers (limites API : 120s suffit pour de l'info)
+_CREDIT_CACHE = {}
+
+
+def _cache_json(key, ttl, fetch):
+    import time as _t
+    now = _t.time()
+    c = _CREDIT_CACHE.get(key)
+    if c and now - c["at"] < ttl:
+        return c["data"]
+    try:
+        data = fetch()
+    except Exception:
+        data = None
+    _CREDIT_CACHE[key] = {"at": now, "data": data}
+    return data
+
+
+def _fetch_json(url, headers, timeout=10):
+    import urllib.request, json
+    req = urllib.request.Request(url, headers=headers)
+    return json.load(urllib.request.urlopen(req, timeout=timeout))
+
+
+def _fmt_big(n):
+    """158848 -> '158,8 K', 4100000000 -> '4,10 Md'."""
+    n = float(n)
+    for div, suf in ((1e9, "Md"), (1e6, "M"), (1e3, "K")):
+        if n >= div:
+            return ("%.2f %s" % (n / div, suf)).replace(".", ",")
+    return "%.0f" % n
+
+
+def _provider_base(name, fallback):
+    from . import config
+    return (config.section("providers").get(name) or {}).get("base_url") or fallback
+
+
+def deepseek_section():
+    from . import config
+    key = config.secret("deepseek")
+    rows = []
+    if not key:
+        rows.append(_row("deepseek", "clé absente", False))
+        return {"name": "DEEPSEEK", "icon": "🐋", "rows": rows}
+    base = _provider_base("deepseek", "https://api.deepseek.com/v1")
+    host = base.rsplit("/v1", 1)[0]
+
+    def fetch():
+        return _fetch_json(host + "/user/balance", {"Authorization": "Bearer " + str(key)})
+    d = _cache_json("deepseek", 120, fetch)
+    if not d:
+        rows.append(_row("deepseek", "indisponible", False))
+        return {"name": "DEEPSEEK", "icon": "🐋", "rows": rows}
+    infos = d.get("balance_infos") or [{}]
+    b = infos[0]
+    left = b.get("total_balance", "?")
+    cur = b.get("currency", "")
+    avail = d.get("is_available", False)
+    rows.append(_row("solde", "%s %s" % (left, cur), avail))
+    if not avail:
+        rows.append(_row("état", "non crédité", False))
+    return {"name": "DEEPSEEK", "icon": "🐋", "rows": rows}
+
+
+def xiaomi_section():
+    from . import config
+    key = config.secret("xiaomi_tokenplan")
+    rows = []
+    if not key:
+        rows.append(_row("xiaomi", "clé absente", False))
+        return {"name": "XIAOMI TOKEN PLAN", "icon": "🟠", "rows": rows}
+    base = _provider_base("xiaomi-tokenplan", "https://token-plan-sgp.xiaomimimo.com/v1")
+
+    def fetch():
+        return _fetch_json(base.rstrip("/") + "/platform/token_plan", {"Authorization": "Bearer " + str(key)})
+    d = _cache_json("xiaomi", 120, fetch)
+    if not d:
+        rows.append(_row("xiaomi", "indisponible", False))
+        return {"name": "XIAOMI TOKEN PLAN", "icon": "🟠", "rows": rows}
+    plan = d.get("plan_code", "?")
+    q = d.get("quota") or {}
+    total = q.get("total_credits", 0)
+    used = q.get("used_credits", 0)
+    rem = q.get("remaining_credits", 0)
+    pct = (rem / total * 100.0) if total else 0
+    rows.append(_row("%s" % plan, "%d%% restant" % round(pct), pct > 10,
+                     kind="bar", ratio=pct / 100.0))
+    rows.append(_row("crédits", "%s / %s utilisés" % (_fmt_big(used), _fmt_big(total)), True))
+    per = d.get("period") or {}
+    if per.get("end_at"):
+        rows.append(_row("échéance", per["end_at"][:10], True))
+    return {"name": "XIAOMI TOKEN PLAN", "icon": "🟠", "rows": rows}
+
+
 def gpu_section():
     rows = []
     out = _run(["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total,utilization.gpu",
@@ -292,4 +387,5 @@ def system_section():
 
 
 def sections():
-    return [gpu_section(), ram_section(), ollama_section(), network_section(), system_section()]
+    return [gpu_section(), ram_section(), ollama_section(), xiaomi_section(),
+            deepseek_section(), network_section(), system_section()]

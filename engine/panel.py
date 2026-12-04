@@ -690,7 +690,19 @@ class Panel(Gtk.Window):
         streaming = (d.get("streaming") or "").strip()
         if streaming:
             self._add_streaming_bubble(streaming)
-        GLib.idle_add(self._scroll_bottom)
+        # au tout premier rendu la geometrie du ScrolledWindow n'est pas encore
+        # calculee (upper=0) : forcer apres stabilisation, sinon le chat s'ouvre en haut.
+        if not getattr(self, "_initial_scroll_done", False):
+            GLib.timeout_add(150, self._force_bottom_init)
+        else:
+            GLib.idle_add(self._scroll_bottom)
+
+    def _force_bottom_init(self):
+        adj = self.chat_scroll.get_vadjustment()
+        if adj:
+            adj.set_value(adj.get_upper() - adj.get_page_size())
+        self._initial_scroll_done = True
+        return False
 
     def _add_streaming_bubble(self, text):
         outer_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
